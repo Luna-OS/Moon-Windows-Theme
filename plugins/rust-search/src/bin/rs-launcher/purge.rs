@@ -1,10 +1,10 @@
 use crate::*;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
 // ---------------------------------------------------------------- delete forever
 //
 // Drawn inside the card, in three stages, never touching anything before the user has seen the list:
-//   Scanning  count the files, find the registry entries (read-only, on a thread)
+//   Scanning  count the files, find the registry entries (read-only, on a thread); closing the card or Cancel calls it off
 //   Confirm   show all of it; Cancel is the default button
 //   Working   delete the files; only if every one is gone: back up the registry entries to a .reg, then remove them
 //   Done      what happened, with the backup file one click away
@@ -49,19 +49,34 @@ pub(crate) fn post(h: isize, seq: u64, p: Purge) {
     }
 }
 
-/// (files, bytes) under `p`; links are counted, never followed.
-pub(crate) fn measure(p: &std::path::Path) -> (u64, u64) {
+/// How far the running job is, 0..=1000, for the moon in the panel. Only the current job may move it.
+static PROGRESS: AtomicU32 = AtomicU32::new(0);
+
+pub(crate) fn progress() -> f32 {
+    PROGRESS.load(Ordering::Relaxed) as f32 / 1000.0
+}
+
+/// Stores how far job `seq` is. False: the job was called off.
+fn tell(seq: u64, done: f32) -> bool {
+    let on = is_current_purge_seq(seq);
+    if on { PROGRESS.store((done.clamp(0.0, 1.0) * 1000.0) as u32, Ordering::Relaxed); }
+    on
+}
+
+/// (files, bytes) under `p`; links are counted, never followed. Stops early when `on` says no.
+pub(crate) fn measure(p: &std::path::Path, on: &dyn Fn() -> bool) -> (u64, u64) {
     use std::os::windows::fs::MetadataExt;
     let Ok(m) = fs::symlink_metadata(p) else { return (0, 0) };
     if m.file_attributes() & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT) != FILE_ATTRIBUTE_DIRECTORY {
         return (1, m.len());
     }
-    fs::read_dir(p).map_or((0, 0), |rd| rd.flatten().map(|e| measure(&e.path())).fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1)))
+    fs::read_dir(p).map_or((0, 0), |rd| rd.flatten().take_while(|_| on()).map(|e| measure(&e.path(), on)).fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1)))
 }
 
 /// Deletes `p` bottom-up, carrying on past failures. Read-only files are unlocked first; junctions and
 /// symlinks are removed as links (what they point to is never touched). Returns what could not be removed.
-pub(crate) fn wipe(p: &std::path::Path, failed: &mut Vec<String>) {
+/// `gone` is called for every file or link that was worked on.
+pub(crate) fn wipe(p: &std::path::Path, failed: &mut Vec<String>, gone: &mut dyn FnMut()) {
     use std::os::windows::fs::MetadataExt;
     let Ok(m) = fs::symlink_metadata(p) else { return }; // already gone
     let attrs = m.file_attributes();
@@ -70,7 +85,7 @@ pub(crate) fn wipe(p: &std::path::Path, failed: &mut Vec<String>) {
     if dir && !link {
         if let Ok(rd) = fs::read_dir(p) {
             for e in rd.flatten() {
-                wipe(&e.path(), failed);
+                wipe(&e.path(), failed, gone);
             }
         }
         if failed.len() > before {
@@ -86,6 +101,7 @@ pub(crate) fn wipe(p: &std::path::Path, failed: &mut Vec<String>) {
     if let Err(e) = if dir { fs::remove_dir(p) } else { fs::remove_file(p) } {
         failed.push(format!("{}  ({})", p.display(), e.kind()));
     }
+    if !dir || link { gone(); }
 }
 
 
@@ -107,17 +123,23 @@ pub(crate) unsafe fn set_purge(h: HWND, p: Option<Purge>) {
         s.purge = p;
         s.th = target_height(s);
     });
+    if st(|s| matches!(s.purge, Some(Purge::Scanning(_) | Purge::Working(_)))) {
+        SetTimer(h, T_MOON, 40, None);
+    } else {
+        KillTimer(h, T_MOON);
+    }
     start_anim(h);
     InvalidateRect(h, null(), 0);
 }
 
 pub(crate) unsafe fn begin_purge(h: HWND, p: &str) {
     let seq = next_purge_seq();
+    tell(seq, 0.0);
     set_purge(h, Some(Purge::Scanning(p.into())));
     let (hw, path) = (h as isize, p.to_string());
     std::thread::spawn(move || {
-        let (files, bytes) = measure(std::path::Path::new(&path));
-        let hits = regsweep::scan(&path);
+        let (files, bytes) = measure(std::path::Path::new(&path), &|| is_current_purge_seq(seq));
+        let Some(hits) = regsweep::scan(&path, &mut |done| tell(seq, done)) else { return };
         post(hw, seq, Purge::Confirm { path, files, bytes, hits, hot: 0 });
     });
 }
@@ -133,12 +155,16 @@ pub(crate) unsafe fn run_purge(h: HWND) {
         return;
     };
     let seq = next_purge_seq();
+    tell(seq, 0.0);
     set_purge(h, Some(Purge::Working(path.clone())));
     let hw = h as isize;
     std::thread::spawn(move || {
-        let (files, bytes) = measure(std::path::Path::new(&path));
-        let mut failed = Vec::new();
-        wipe(std::path::Path::new(&path), &mut failed);
+        let (files, bytes) = measure(std::path::Path::new(&path), &|| true);
+        let (mut failed, mut seen) = (Vec::new(), 0u64);
+        wipe(std::path::Path::new(&path), &mut failed, &mut || {
+            seen += 1;
+            tell(seq, seen as f32 / files.max(1) as f32 * 0.95); // the rest: the registry
+        });
         let done = |title: &str, lines: Vec<String>, ok: bool, backup: Option<String>| Purge::Done { path: path.clone(), title: title.into(), lines, ok, backup, hot: 0 };
         if !failed.is_empty() {
             let mut lines = vec![winrust_common::tf!("{} не удалось удалить (используется или нет доступа):", "{} could not be removed (in use or access denied):", ar: "تعذرت إزالة {} (قيد الاستخدام أو رُفض الوصول):", ja: "{} を削除できませんでした（使用中またはアクセス拒否）:", pt: "{} não puderam ser removidos (em uso ou acesso negado):", zh: "{} 无法删除（正在使用或拒绝访问）：", es: "No se pudieron quitar {} (en uso o acceso denegado):", de: "Nicht entfernbar: {} (in Verwendung oder Zugriff verweigert):", fr: "{} n’a pas pu être supprimé (utilisé ou accès refusé) :", tr: "{} kaldırılamadı (kullanımda veya erişim reddedildi):", tw: "無法移除 {}（使用中或存取被拒）：", uk: "{} не вдалося видалити (використовується або немає доступу):", pl: "Nie udało się usunąć: {} (w użyciu lub odmowa dostępu):", items_text(failed.len()))];
@@ -171,6 +197,7 @@ pub(crate) unsafe fn run_purge(h: HWND) {
 /// Enter / click on the panel's button `i`.
 pub(crate) unsafe fn purge_press(h: HWND, i: usize) {
     let action = st(|s| match &s.purge {
+        Some(Purge::Scanning(_)) => Some(0),
         Some(Purge::Confirm { .. }) => Some(if i == 1 { 1 } else { 0 }),
         Some(Purge::Done { backup, .. }) => Some(if i == 1 && backup.is_some() { 2 } else { 3 }),
         _ => None,
@@ -219,7 +246,7 @@ pub(crate) fn purge_buttons(s: &St) -> Vec<(i32, i32, i32, i32)> {
     match &s.purge {
         Some(Purge::Confirm { .. }) => vec![left, right],
         Some(Purge::Done { backup: Some(_), .. }) => vec![left, right],
-        Some(Purge::Done { .. }) => vec![(w - p(22) - p(110), t, w - p(22), b)],
+        Some(Purge::Scanning(_) | Purge::Done { .. }) => vec![(w - p(22) - p(110), t, w - p(22), b)],
         _ => vec![],
     }
 }

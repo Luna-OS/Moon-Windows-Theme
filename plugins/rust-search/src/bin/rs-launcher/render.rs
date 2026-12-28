@@ -111,7 +111,7 @@ pub(crate) unsafe fn draw(dc: HDC, w: i32, hgt: i32, v: &View) {
     round_rect(g, 0., 0., w as f32, hgt as f32, RADIUS as f32 * s, outline);
     round_rect(g, 1., 1., (w - 2) as f32, (hgt - 2) as f32, (RADIUS as f32 * s - 1.).max(1.), c_bg());
     for i in 0..v.history.len() {
-        let rc = chip(i, v.history.len(), s);
+        let rc = chip(&v.history, i, s);
         round_rect(g, rc.left as f32, rc.top as f32, (rc.right - rc.left) as f32, (rc.bottom - rc.top) as f32, 12. * s, c_sel());
     }
     if nrows > 0 && v.purge.is_none() {
@@ -129,7 +129,7 @@ pub(crate) unsafe fn draw(dc: HDC, w: i32, hgt: i32, v: &View) {
 
     // input row
     for (i, item) in v.history.iter().enumerate() {
-        let mut rc = chip(i, v.history.len(), s);
+        let mut rc = chip(&v.history, i, s);
         InflateRect(&mut rc, -p(8), 0);
         text(dc, v.fonts[F_PATH], c_text(), rc, item, DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
     }

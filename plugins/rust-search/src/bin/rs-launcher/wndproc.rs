@@ -37,7 +37,7 @@ pub(crate) unsafe extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LP
             // milliseconds, and the foreground comes back on its own. Re-check after a delay and close only then, if
             // the card is still open and still not in front (#1829).
             if (wp & 0xffff) as u32 == WA_INACTIVE {
-                if st(|s| s.ta > 0.0 && !s.busy && !matches!(s.purge, Some(Purge::Scanning(_) | Purge::Working(_)))) {
+                if st(|s| s.ta > 0.0 && !s.busy) {
                     SetTimer(h, T_DEACTIVATE, 200, None);
                 }
             } else {
@@ -58,6 +58,7 @@ pub(crate) unsafe extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LP
                     refresh(h);
                 }
                 T_ANIM => step(h),
+                T_MOON => { InvalidateRect(h, null(), 0); }
                 mods_rt::T_MODS => mods_rt::tick(),
                 T_CARET => {
                     st(|s| s.caret = !s.caret);
@@ -66,8 +67,8 @@ pub(crate) unsafe extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LP
                 T_SHORTCUTS => reload_hotkeys(h),
                 T_DEACTIVATE => {
                     KillTimer(h, T_DEACTIVATE);
-                    // a dialog or a purge in progress holds the card open, exactly as at the WM_ACTIVATE that scheduled this
-                    let (blocked, ta) = st(|s| (s.busy || matches!(s.purge, Some(Purge::Scanning(_) | Purge::Working(_))), s.ta));
+                    // a dialog holds the card open, exactly as at the WM_ACTIVATE that scheduled this
+                    let (blocked, ta) = st(|s| (s.busy, s.ta));
                     let front = GetForegroundWindow() == h;
                     if front && GetFocus() != h {
                         SetFocus(h); // active but without keyboard focus: restore it before deciding to stay open
@@ -111,10 +112,12 @@ pub(crate) unsafe extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LP
             // A held Enter must not open another prompt or retry a cancelled launch.
             if wp == VK_RETURN as usize && lp & (1 << 30) != 0 && st(|s| s.run) { return 0; }
             if st(|s| s.purge.is_some()) {
-                let idle = st(|s| matches!(s.purge, Some(Purge::Confirm { .. } | Purge::Done { .. })));
+                let idle = st(|s| matches!(s.purge, Some(Purge::Scanning(_) | Purge::Confirm { .. } | Purge::Done { .. })));
                 match wp as u16 {
                     VK_ESCAPE if idle => close_purge(h),
                     VK_ESCAPE => hide(h), // the work goes on; its result is shown on the next open
+                    // the Enter that chose "Delete forever" must not call its own search off
+                    VK_RETURN if st(|s| matches!(s.purge, Some(Purge::Scanning(_)))) => {}
                     VK_RETURN => purge_press(h, st(|s| match &s.purge {
                         Some(Purge::Confirm { hot, .. } | Purge::Done { hot, .. }) => *hot,
                         _ => 0,

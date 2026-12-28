@@ -56,7 +56,7 @@ use windows_sys::Win32::{
         Dwm::DwmSetWindowAttribute,
         Gdi::*,
         GdiPlus::{
-            FillModeAlternate, GdipAddPathArc, GdipClosePathFigure, GdipCreateFromHDC, GdipCreatePath, GdipCreateSolidFill, GdipDeleteBrush, GdipDeleteGraphics, GdipDeletePath, GdipFillPath,
+            FillModeAlternate, GdipAddPathArc, GdipClosePathFigure, GdipCreateFromHDC, GdipCreatePath, GdipCreateSolidFill, GdipDeleteBrush, GdipDeleteGraphics, GdipDeletePath, GdipFillPath, GdipFillPolygon, PointF,
             GdipSetSmoothingMode, GdiplusStartup, GdiplusStartupInput, GpBrush, GpGraphics, GpPath, GpSolidFill, SmoothingModeAntiAlias,
         },
     },
@@ -83,6 +83,7 @@ mod lifecycle;
 mod menu;
 mod menu_anim;
 mod mods;
+mod moon;
 mod purge;
 mod render;
 mod render_purge;
@@ -212,9 +213,11 @@ mod tests {
         let link = doomed.join("link");
         assert!(std::process::Command::new("cmd").args(["/c", "mklink", "/J"]).arg(&link).arg(&outside).creation_flags(0x0800_0000).output().unwrap().status.success());
 
-        assert_eq!(measure(&doomed), (2, 1), "ro.txt + the junction itself, target not counted");
+        assert_eq!(measure(&doomed, &|| true), (2, 1), "ro.txt + the junction itself, target not counted");
         let mut failed = Vec::new();
-        wipe(&doomed, &mut failed);
+        let mut seen = 0;
+        wipe(&doomed, &mut failed, &mut || seen += 1);
+        assert_eq!(seen, 2, "both were counted");
         assert!(failed.is_empty(), "{failed:?}");
         assert!(!doomed.exists());
         assert!(outside.join("keep.txt").exists(), "junction target must survive");

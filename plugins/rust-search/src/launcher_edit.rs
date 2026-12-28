@@ -23,10 +23,14 @@ pub(super) struct Composing {
 pub(super) fn history_h(s: &St) -> i32 {
     if s.run || s.edit.history.is_empty() { 0 } else { HISTORY_H }
 }
-pub(super) fn chip(i: usize, n: usize, scale: f32) -> RECT {
+/// The place of the earlier search `i`: as wide as its text needs, or an equal share when they do not all fit.
+pub(super) fn chip(history: &[String], i: usize, scale: f32) -> RECT {
     let p = |v: i32| (v as f32 * scale).round() as i32;
-    let w = ((W - 28) / n as i32).min(192);
-    RECT { left: p(14 + i as i32 * w), right: p(14 + (i as i32 + 1) * w - 5), top: p(9), bottom: p(35) }
+    let want = |s: &String| 30 + s.chars().take(24).map(|c| if c.is_ascii() { 7 } else { 11 }).sum::<i32>().min(160);
+    let equal = (W - 28) / history.len().max(1) as i32;
+    let fits = history.iter().map(want).sum::<i32>() <= W - 28;
+    let (left, w) = if fits { (history[..i].iter().map(want).sum(), want(&history[i])) } else { (i as i32 * equal, equal) };
+    RECT { left: p(14 + left), right: p(14 + left + w - 6), top: p(9), bottom: p(33) }
 }
 impl St {
     pub(super) fn cursor(&self) -> usize {
@@ -217,7 +221,7 @@ pub(super) unsafe fn press(h: HWND, x: i32, y: i32, drag: bool) -> bool {
         if !drag && y < top {
             if s.rename.is_none() {
                 for (i, query) in s.edit.history.iter().enumerate() {
-                    if PtInRect(&chip(i, s.edit.history.len(), s.scale), POINT { x, y }) != 0 {
+                    if PtInRect(&chip(&s.edit.history, i, s.scale), POINT { x, y }) != 0 {
                         s.text = query.encode_utf16().collect();
                         s.reset_edit(true);
                         changed = true;

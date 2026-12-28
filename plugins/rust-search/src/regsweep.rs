@@ -169,24 +169,59 @@ fn owns(vals: &[Val], needle: &str) -> bool {
     vals.iter().any(|v| OWNER_VALUES.contains(&v.name.to_lowercase().as_str()) && v.text().is_some_and(|t| !t.is_empty() && under(&t, needle)))
 }
 
-unsafe fn walk(root: Root, key: HKEY, path: &str, needle: &str, depth: u32, hits: &mut Vec<Hit>, scratch: &mut Scratch) {
-    for v in read_values(key, scratch) {
+/// Trees only Windows itself fills, hundreds of thousands of keys of its own parts: no program's entries are in them,
+/// and they made up most of the search's time.
+const SKIPPED: [&str; 4] = [
+    r"software\microsoft\windows\currentversion\component based servicing",
+    r"software\microsoft\windows\currentversion\sidebyside",
+    r"software\microsoft\windows\currentversion\winevt",
+    r"software\microsoft\windows nt\currentversion\perflib",
+];
+fn skipped(path: &str) -> bool {
+    let p = path.to_lowercase();
+    SKIPPED.contains(&p.as_str())
+}
+
+/// The part of the whole search that subkey `i` of `n` stands for, inside its key's own part.
+fn part(span: (f32, f32), i: usize, n: usize) -> (f32, f32) {
+    let one = (span.1 - span.0) / n.max(1) as f32;
+    (span.0 + one * i as f32, span.0 + one * (i + 1) as f32)
+}
+
+/// What one search carries along: `tell` gets how much is done (0..1) and answers whether to go on.
+struct Search<'a> {
+    needle: &'a str,
+    hits: Vec<Hit>,
+    scratch: Scratch,
+    tell: &'a mut dyn FnMut(f32) -> bool,
+}
+
+/// False when the search was called off.
+unsafe fn walk(s: &mut Search, root: Root, key: HKEY, path: &str, depth: u32, span: (f32, f32)) -> bool {
+    if !(s.tell)(span.0) { return false; }
+    let needle = s.needle;
+    for v in read_values(key, &mut s.scratch) {
         if refs(&v.name, needle) || v.text().is_some_and(|t| only_refs(&t, needle)) {
-            hits.push(Hit { root, key: path.into(), value: Some(v.name) });
+            s.hits.push(Hit { root, key: path.into(), value: Some(v.name) });
         }
     }
     let leaf = path.rsplit('\\').next().unwrap_or("").to_lowercase();
     let container = matches!(leaf.as_str(), "uninstall" | "app paths");
-    for s in subkeys(key, scratch) {
-        let Some(child) = open(key, &s, false) else { continue };
-        let child_path = format!("{path}\\{s}");
-        if container && owns(&read_values(child, scratch), needle) {
-            hits.push(Hit { root, key: child_path, value: None }); // a program that lived there: the whole entry
+    let subs = subkeys(key, &mut s.scratch);
+    let mut on = true;
+    for (i, name) in subs.iter().enumerate() {
+        let child_path = format!("{path}\\{name}");
+        if skipped(&child_path) { continue; }
+        let Some(child) = open(key, name, false) else { continue };
+        if container && owns(&read_values(child, &mut s.scratch), needle) {
+            s.hits.push(Hit { root, key: child_path, value: None }); // a program that lived there: the whole entry
         } else if depth < 40 {
-            walk(root, child, &child_path, needle, depth + 1, hits, scratch);
+            on = walk(s, root, child, &child_path, depth + 1, part(span, i, subs.len()));
         }
         RegCloseKey(child);
+        if !on { break; }
     }
+    on
 }
 
 /// Normalizes a scan path and rejects empty, slash-only, or bare drive-root paths.
@@ -195,19 +230,21 @@ fn scan_needle(path: &str) -> Option<String> {
     (!needle.is_empty() && needle.contains('\\')).then_some(needle)
 }
 
-/// Everything in the registry that points at `path`. Reads only.
-pub fn scan(path: &str) -> Vec<Hit> {
-    let Some(needle) = scan_needle(path) else { return Vec::new() };
-    let (mut hits, mut scratch) = (Vec::new(), Scratch::new());
-    for (root, sub) in [(Root::Hkcu, "Software"), (Root::Hklm, "SOFTWARE")] {
+/// Everything in the registry that points at `path`. Reads only. `tell` gets how much is done (0..1) at every key; its
+/// `false` calls the search off, which gives None.
+pub fn scan(path: &str, tell: &mut dyn FnMut(f32) -> bool) -> Option<Vec<Hit>> {
+    let Some(needle) = scan_needle(path) else { return Some(Vec::new()) };
+    let mut s = Search { needle: &needle, hits: Vec::new(), scratch: Scratch::new(), tell };
+    for (root, sub, span) in [(Root::Hkcu, "Software", (0.0, 0.25)), (Root::Hklm, "SOFTWARE", (0.25, 1.0))] {
         unsafe {
             if let Some(k) = open(root.h(), sub, false) {
-                walk(root, k, sub, &needle, 0, &mut hits, &mut scratch);
+                let on = walk(&mut s, root, k, sub, 0, span);
                 RegCloseKey(k);
+                if !on { return None; }
             }
         }
     }
-    hits
+    Some(s.hits)
 }
 
 fn reg_line(v: &Val) -> String {
@@ -325,7 +362,7 @@ mod tests {
         assert!(reg(&["add", &format!("{base}\\Uninstall\\Other"), "/v", "DisplayIcon", "/d", &format!("{p}\\icon.ico"), "/f"]));
         assert!(reg(&["add", &format!("{base}\\Uninstall\\Other"), "/v", "InstallLocation", "/d", "C:\\Elsewhere", "/f"]));
 
-        let hits: Vec<Hit> = scan(p).into_iter().filter(|h| h.key.contains("rs-sweep-test-9f3a")).collect();
+        let hits: Vec<Hit> = scan(p, &mut |_| true).unwrap().into_iter().filter(|h| h.key.contains("rs-sweep-test-9f3a")).collect();
         assert_eq!(hits.len(), 3, "{hits:?}");
         assert!(hits.iter().any(|h| h.key.ends_with("Uninstall\\Prod") && h.value.is_none()));
         assert!(hits.iter().any(|h| h.key.ends_with("Uninstall\\Other") && h.value.as_deref() == Some("DisplayIcon")));
@@ -343,7 +380,7 @@ mod tests {
         assert!(reg(&["query", &format!("{base}\\Run"), "/v", "x"]), "value restored");
         assert!(reg(&["query", &format!("{base}\\Uninstall\\Prod\\Sub"), "/v", "Size"]), "whole tree restored");
         assert!(reg(&["query", &format!("{base}\\Uninstall\\Other"), "/v", "DisplayIcon"]), "icon value restored");
-        assert_eq!(scan(p).into_iter().filter(|h| h.key.contains("rs-sweep-test-9f3a")).count(), 3, "restored exactly");
+        assert_eq!(scan(p, &mut |_| true).unwrap().into_iter().filter(|h| h.key.contains("rs-sweep-test-9f3a")).count(), 3, "restored exactly");
         let _ = fs::remove_file(bak);
         assert!(reg(&["delete", base, "/f"]));
     }
@@ -390,10 +427,26 @@ mod tests {
     fn scan_rejects_empty_and_drive_root_paths() {
         for bad in ["", "\\", "\\\\", "C:", "C:\\", "C:\\\\", "Foo"] {
             assert_eq!(scan_needle(bad), None, "{bad}");
-            assert!(scan(bad).is_empty(), "{bad}");
+            assert!(scan(bad, &mut |_| true).is_some_and(|h| h.is_empty()), "{bad}");
         }
         assert_eq!(scan_needle("C:\\Tools\\Foo"), Some("c:\\tools\\foo".into()));
         assert_eq!(scan_needle("C:\\Tools\\Foo\\"), Some("c:\\tools\\foo".into()));
+    }
+
+    #[test]
+    fn a_search_that_is_called_off_gives_nothing() {
+        let mut asked = 0;
+        assert!(scan("C:\\rs-sweep-test-none\\x", &mut |_| { asked += 1; asked < 3 }).is_none());
+        assert_eq!(asked, 3, "it stops at the first no");
+    }
+
+    #[test]
+    fn parts_follow_each_other_and_windows_own_trees_are_left_out() {
+        assert_eq!(part((0.0, 1.0), 0, 4), (0.0, 0.25));
+        assert_eq!(part((0.5, 1.0), 1, 2), (0.75, 1.0));
+        assert_eq!(part((0.2, 0.4), 0, 0), (0.2, 0.4));
+        assert!(skipped(r"SOFTWARE\Microsoft\Windows\CurrentVersion\SideBySide"));
+        assert!(!skipped(r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"));
     }
 
     #[test]

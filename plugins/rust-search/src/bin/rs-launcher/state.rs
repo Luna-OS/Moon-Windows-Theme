@@ -50,6 +50,7 @@ pub(crate) const T_DEBOUNCE: usize = 1;
 pub(crate) const T_ANIM: usize = 2;
 pub(crate) const T_CARET: usize = 3;
 pub(crate) const T_SHORTCUTS: usize = 5;
+pub(crate) const T_MOON: usize = 7; // redraws the moon while the purge panel is at work
 pub(crate) const T_DEACTIVATE: usize = 6; // re-check after the card loses the activation: a transient loss must not close it (#1829)
 
 pub(crate) const F_INPUT: usize = 0;

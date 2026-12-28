@@ -34,6 +34,7 @@ pub(crate) struct PView {
     pub(crate) path: String,
     pub(crate) lines: Vec<(String, Rgb, bool)>, // text, colour, small
     pub(crate) note: String,
+    pub(crate) moon: Option<f32>, // how far the job is: drawn as a moon that fills
     pub(crate) buttons: Vec<((i32, i32, i32, i32), &'static str, bool, bool)>, // rect, label, danger, hot
 }
 
@@ -47,7 +48,8 @@ pub(crate) fn purge_view(s: &St) -> Option<PView> {
             path: path.clone(),
             lines: vec![(winrust_common::t!("Считаю файлы и ищу записи в реестре. Пока ничего не удалено.", "Counting files and searching the registry. Nothing is deleted yet.", ar: "جارٍ عدّ الملفات والبحث في السجل. لم يُحذف شيء بعد.", ja: "ファイルを数え、レジストリを検索しています。まだ何も削除していません。", pt: "Contando arquivos e procurando no registro. Nada foi excluído ainda.", zh: "正在统计文件并搜索注册表，尚未删除任何内容。", es: "Contando archivos y buscando en el registro. Todavía no se elimina nada.", de: "Dateien werden gezählt und die Registrierung wird durchsucht. Noch wird nichts gelöscht.", fr: "Comptage des fichiers et recherche dans le registre. Rien n’a encore été supprimé.", tr: "Dosyalar sayılıyor, kayıt defteri aranıyor. Henüz hiçbir şey silinmedi.", tw: "正在統計檔案並搜尋登錄檔，尚未刪除任何項目。", uk: "Рахую файли та шукаю записи в реєстрі. Поки нічого не видалено.", pl: "Liczenie plików i przeszukiwanie rejestru. Nic jeszcze nie usunięto.").into(), c_dim(), false)],
             note: String::new(),
-            buttons: vec![],
+            moon: Some(progress()),
+            buttons: btn(&[(winrust_common::t!("Отмена", "Cancel", ar: "إلغاء الأمر", ja: "キャンセル", pt: "Cancelar", zh: "取消", es: "Cancelar", de: "Abbrechen", fr: "Annuler", tr: "İptal", tw: "取消", uk: "Скасувати", pl: "Anuluj"), false)], 1),
         },
         Purge::Working(path) => PView {
             glyph: ("\u{E74D}", DANGER),
@@ -55,6 +57,7 @@ pub(crate) fn purge_view(s: &St) -> Option<PView> {
             path: path.clone(),
             lines: vec![(purge_working_hint(winrust_common::shortcuts::get(winrust_common::shortcuts::Action::SearchOpen), winrust_common::shortcuts::get(winrust_common::shortcuts::Action::SearchWinS)), c_dim(), false)],
             note: String::new(),
+            moon: Some(progress()),
             buttons: vec![],
         },
         Purge::Confirm { path, files, bytes, hits, hot } => {
@@ -68,6 +71,9 @@ pub(crate) fn purge_view(s: &St) -> Option<PView> {
                     lines.push((winrust_common::tf!("+ ещё {}", "+ {} more", ar: "+ {} أخرى", ja: "ほか {} 件", pt: "+ {} mais", zh: "另有 {} 项", es: "+ {} más", de: "+ {} weitere", fr: "+ {} de plus", tr: "+ {} tane daha", tw: "另有 {} 項", uk: "+ ще {}", pl: "+ jeszcze {}", hits.len() - LIST_MAX), c_faint(), true));
                 }
             }
+            if path.to_lowercase().ends_with(".lnk") {
+                lines.push((winrust_common::t!("Это ярлык: сама программа останется установленной.", "This is a shortcut: the program itself stays installed.", de: "Das ist nur eine Verknüpfung: Das Programm selbst bleibt installiert.").into(), c_text(), false));
+            }
             PView {
                 glyph: ("\u{E74D}", DANGER),
                 title: (winrust_common::t!("Удалить навсегда?", "Delete forever?", ar: "الحذف نهائيًا؟", ja: "完全に削除しますか?", pt: "Excluir para sempre?", zh: "永久删除？", es: "¿Eliminar para siempre?", de: "Endgültig löschen?", fr: "Supprimer définitivement ?", tr: "Kalıcı olarak silinsin mi?", tw: "永久刪除？", uk: "Видалити назавжди?", pl: "Usunąć na zawsze?").into(), DANGER),
@@ -78,6 +84,7 @@ pub(crate) fn purge_view(s: &St) -> Option<PView> {
                 } else {
                     winrust_common::t!("Файлы минуют корзину. Записи реестра сначала сохраняются в резервную копию .reg.", "Files skip the Recycle Bin. Registry entries are saved to a .reg backup first.", ar: "تتجاوز الملفات سلة المحذوفات. تُحفظ إدخالات السجل أولًا في نسخة احتياطية .reg.", ja: "ファイルはごみ箱を経由しません。レジストリ エントリは先に .reg バックアップへ保存されます。", pt: "Os arquivos não vão para a Lixeira. As entradas do registro são salvas antes em um backup .reg.", zh: "文件不会进入回收站。注册表项会先保存为 .reg 备份。", es: "Los archivos no pasan por la Papelera. Antes, las entradas del registro se guardan en una copia .reg.", de: "Dateien umgehen den Papierkorb. Registrierungseinträge werden zuvor in einer .reg-Sicherung gespeichert.", fr: "Les fichiers ne passent pas par la Corbeille. Les entrées du registre sont d’abord enregistrées dans une sauvegarde .reg.", tr: "Dosyalar Geri Dönüşüm Kutusu'na uğramaz. Önce kayıt defteri girdileri .reg dosyasına yedeklenir.", tw: "檔案將略過資源回收筒。登錄項目會先儲存為 .reg 備份。", uk: "Файли оминають Кошик. Записи реєстру спочатку зберігаються до резервної копії .reg.", pl: "Pliki omijają Kosz. Wpisy rejestru są najpierw zapisywane w kopii zapasowej .reg.").into()
                 },
+                moon: None,
                 buttons: btn(&[
                     (winrust_common::t!("Отмена", "Cancel", ar: "إلغاء الأمر", ja: "キャンセル", pt: "Cancelar", zh: "取消", es: "Cancelar", de: "Abbrechen", fr: "Annuler", tr: "İptal", tw: "取消", uk: "Скасувати", pl: "Anuluj"), false),
                     (winrust_common::t!("Удалить навсегда", "Delete forever", ar: "الحذف نهائيًا", ja: "完全に削除", pt: "Excluir para sempre", zh: "永久删除", es: "Eliminar para siempre", de: "Endgültig löschen", fr: "Supprimer définitivement", tr: "Kalıcı sil", tw: "永久刪除", uk: "Видалити назавжди", pl: "Usuń na zawsze"), true),
@@ -90,6 +97,7 @@ pub(crate) fn purge_view(s: &St) -> Option<PView> {
             path: path.clone(),
             lines: lines.iter().enumerate().map(|(i, l)| (l.clone(), if i == 0 { c_text() } else { c_dim() }, false)).collect(),
             note: backup.as_ref().map_or(String::new(), |b| winrust_common::tf!("Копия (двойной щелчок — восстановить): {}", "Backup (double-click to restore): {}", ja: "バックアップ（ダブルクリックで復元）: {}", pt: "Backup (clique duplo para restaurar): {}", zh: "备份（双击可还原）：{}", es: "Copia de seguridad (doble clic para restaurar): {}", de: "Sicherung (Doppelklick zum Wiederherstellen): {}", fr: "Sauvegarde (double-cliquez pour restaurer) : {}", tr: "Yedek (geri yüklemek için çift tıklayın): {}", tw: "備份（按兩下即可還原）：{}", uk: "Копія (подвійне клацання — відновити): {}", ar: "النسخة الاحتياطية (انقر نقرًا مزدوجًا للاستعادة): {}", pl: "Kopia zapasowa (kliknij dwukrotnie, aby przywrócić): {}", b)),
+            moon: None,
             buttons: if backup.is_some() {
                 btn(&[
                     (winrust_common::t!("Закрыть", "Close", ar: "إغلاق", ja: "閉じる", pt: "Fechar", zh: "关闭", es: "Cerrar", de: "Schließen", fr: "Fermer", tr: "Kapat", tw: "關閉", uk: "Закрити", pl: "Zamknij"), false),
@@ -121,7 +129,13 @@ pub(crate) unsafe fn draw_purge(dc: HDC, w: i32, v: &View, pv: &PView) {
             round_rect(g, l, t, bw, bh, rad, if *hot { c_menu_hot() } else { c_menu_bg() });
         }
     }
+    if let Some(done) = pv.moon {
+        moon::draw(g, w as f32 / 2.0, top as f32, s, done);
+    }
     GdipDeleteGraphics(g);
+    if let Some(done) = pv.moon {
+        text(dc, v.fonts[F_NAME], c_text(), RECT { left: 0, top: top + p(moon::BAR_Y - 32), right: w, bottom: top + p(moon::BAR_Y - 8) }, &format!("{} %", (done * 100.0) as u32), DT_SINGLELINE | DT_VCENTER | DT_CENTER);
+    }
     let left = p(58);
     text(dc, v.fonts[F_ICON], pv.glyph.1, RECT { left: p(22), top: top + p(12), right: p(52), bottom: top + p(40) }, pv.glyph.0, DT_SINGLELINE | DT_VCENTER);
     text(dc, v.fonts[F_NAME], pv.title.1, RECT { left, top: top + p(12), right: w - p(22), bottom: top + p(40) }, &pv.title.0, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
