@@ -176,7 +176,7 @@ pub(super) fn entries() -> Vec<Entry> {
 
 /// The BTNS indices this bar shows, Start first (unless hidden), and Search's slots (`SEARCH_SLOT`) next to Start.
 pub(super) unsafe fn shown(w: HWND) -> Vec<usize> {
-    let own = if crate::opt(crate::Opt::OwnMonitor) != 0 { Some(crate::mon_id(super::monitor_of(w).unwrap_or_else(|| MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST)))) } else { None };
+    let own = if crate::own_monitor() { Some(crate::mon_id(super::monitor_of(w).unwrap_or_else(|| MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST)))) } else { None };
     search::placed(pick(&entries(), own, crate::opt(crate::Opt::SecondNoStart) != 0, crate::opt(crate::Opt::SecondNoPins) != 0))
 }
 
@@ -207,7 +207,7 @@ pub(super) unsafe fn slots(width: i32, list: &[usize], side: i32) -> Vec<(i32, i
     if vert() || (!crate::uncombine() && !crate::win7()) {
         return row_slots(width, list.len(), gap, sc(16), sc(BTN_W + crate::spacing_delta()), side, i18n::style::align_left());
     }
-    let own = crate::opt(crate::Opt::OwnMonitor) != 0;
+    let own = crate::own_monitor();
     let labeled: Vec<bool> = BTNS.with_borrow(|btns| {
         list.iter()
             .map(|&i| i > 0 && btns.get(i).is_some_and(|b| !(own && b.mon == 0 || b.wins.is_empty())))

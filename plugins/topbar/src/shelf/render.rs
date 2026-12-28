@@ -9,7 +9,7 @@ pub(super) fn foot_cover(dx: f32, dy: f32, foot: f32) -> f32 {
 /// dock BTNS holds that dock's buttons (`second::notch`), a pin whose app runs on another monitor only among them.
 pub(super) unsafe fn running() -> Vec<(HICON, bool)> {
     let fg = GetForegroundWindow();
-    let here = |b: &Btn| if second::lent() { opt(Opt::OwnMonitor) == 0 || b.mon != 0 } else { b.mon == 0 };
+    let here = |b: &Btn| if second::lent() { !own_monitor() || b.mon != 0 } else { b.mon == 0 };
     BTNS.with_borrow(|b| {
         b.iter()
             .filter(|b| !b.wins.is_empty() && here(b))

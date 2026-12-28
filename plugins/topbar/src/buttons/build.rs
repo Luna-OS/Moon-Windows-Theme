@@ -188,7 +188,7 @@ pub(super) fn build_buttons(wins: Vec<HWND>) -> Vec<Btn> {
         btns.extend(rest);
     });
     let mut primary = btns.len();
-    if opt(Opt::OwnMonitor) != 0 && second::enabled() {
+    if own_monitor() && second::enabled() {
         // Asked by geometry, never by the bar window's current monitor: a bar that slides away (fullscreen, auto-hide)
         // can end up at the other monitor's edge, which made the secondary bar think it had no windows (pins only).
         let main = unsafe { mon_id(crate::barmon::hmon()) };

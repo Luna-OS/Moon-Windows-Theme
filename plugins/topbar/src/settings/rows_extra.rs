@@ -56,7 +56,7 @@ pub(super) unsafe fn windows_rows() -> Vec<Row> {
         second::set_enabled(!second::enabled());
         relook(true);
     }),
-    toggle(t!("Панель каждого монитора: только его окна", "Each bar shows only its monitor's windows", ar: "يُظهر كل شريط نوافذ شاشته فقط", ja: "各モニターのバーはそのモニターのウィンドウだけ", pt: "Cada barra mostra só as janelas do seu monitor", zh: "每个任务栏只显示本显示器的窗口", es: "Cada barra muestra solo las ventanas de su monitor", de: "Jede Leiste zeigt nur die Fenster ihres Monitors", fr: "Chaque barre affiche uniquement les fenêtres de son écran", tr: "Her çubuk yalnızca kendi ekranının pencerelerini gösterir", tw: "每個工作列僅顯示該顯示器的視窗", ko: "각 모니터의 작업 표시줄에 해당 모니터의 창만 표시", uk: "Панель кожного монітора: лише його вікна", pl: "Każdy pasek pokazuje tylko okna swojego monitora"), crate::opt(Opt::OwnMonitor) != 0, || flip(Opt::OwnMonitor)),
+    toggle(t!("Панель каждого монитора: только его окна", "Each bar shows only its monitor's windows", ar: "يُظهر كل شريط نوافذ شاشته فقط", ja: "各モニターのバーはそのモニターのウィンドウだけ", pt: "Cada barra mostra só as janelas do seu monitor", zh: "每个任务栏只显示本显示器的窗口", es: "Cada barra muestra solo las ventanas de su monitor", de: "Jede Leiste zeigt nur die Fenster ihres Monitors", fr: "Chaque barre affiche uniquement les fenêtres de son écran", tr: "Her çubuk yalnızca kendi ekranının pencerelerini gösterir", tw: "每個工作列僅顯示該顯示器的視窗", ko: "각 모니터의 작업 표시줄에 해당 모니터의 창만 표시", uk: "Панель кожного монітора: лише його вікна", pl: "Każdy pasek pokazuje tylko okna swojego monitora"), crate::own_monitor(), || flip(Opt::AllWindows)),
     ];
     // what the other monitors' bars leave out: only while there are such bars
     if second::enabled() {

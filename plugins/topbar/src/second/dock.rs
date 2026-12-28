@@ -68,7 +68,7 @@ unsafe fn with_cells<R>(mon: isize, f: impl FnOnce(&[usize]) -> R) -> R {
 }
 
 unsafe fn lend_buttons<R>(mon: isize, hides: Hides, no_pins: bool, f: impl FnOnce(&[usize]) -> R) -> R {
-    let own = (crate::opt(crate::Opt::OwnMonitor) != 0).then_some(mon);
+    let own = crate::own_monitor().then_some(mon);
     let list = cells(&entries(), own, no_pins);
     let mine: Vec<Btn> = BTNS.with_borrow(|b| list.iter().filter_map(|&i| b.get(i).cloned()).collect());
     let n = PRIMARY_N.replace(mine.len());

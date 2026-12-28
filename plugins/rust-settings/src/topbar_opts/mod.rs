@@ -49,7 +49,7 @@ const FLAGS: &[(usize, &str, bool)] = &[
     (31, "topbar-no-drag-snap.txt", true),
     (105, "topbar-win-snap.txt", false),
     (111, "topbar-no-moon-snap.txt", true), // Moon Snap's panel
-    (32, "topbar-own-monitor.txt", false),
+    (32, "topbar-all-windows.txt", true),
     (33, "topbar-second-no-start.txt", true),
     (101, "topbar-second-no-search.txt", true),
     (34, "topbar-second-no-pins.txt", true),

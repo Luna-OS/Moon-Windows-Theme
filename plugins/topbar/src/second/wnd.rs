@@ -38,7 +38,7 @@ pub(super) unsafe fn panel(hwnd: HWND, kind: fly::Kind) {
 /// The windows button `i` stands for on this bar.
 pub(super) unsafe fn wins_here(hwnd: HWND, i: i32) -> Vec<HWND> {
     let mut wins = BTNS.with_borrow(|b| b.get(i as usize).map(|b| b.wins.clone())).unwrap_or_default();
-    if crate::opt(crate::Opt::OwnMonitor) != 0 {
+    if crate::own_monitor() {
         wins.retain(|&w| MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST) == MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST));
     }
     wins
@@ -71,7 +71,7 @@ pub(super) unsafe fn press_button(hwnd: HWND, i: i32, msg: u32, wp: WPARAM) {
                     }
                 }
                 // idle here but maybe open elsewhere: launch, and never touch that monitor's windows
-                WM_LBUTTONDOWN | WM_MBUTTONDOWN if wins.is_empty() && crate::opt(crate::Opt::OwnMonitor) != 0 => {
+                WM_LBUTTONDOWN | WM_MBUTTONDOWN if wins.is_empty() && crate::own_monitor() => {
                     if msg == WM_LBUTTONDOWN {
                         let pin = BTNS.with_borrow(|b| b.get(i as usize).and_then(|b| b.pin));
                         if let Some(l) = pin.and_then(|p| PINS.with_borrow(|v| v.get(p).map(|x| x.lnk.clone()))) {

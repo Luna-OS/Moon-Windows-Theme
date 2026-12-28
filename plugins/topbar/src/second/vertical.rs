@@ -186,7 +186,7 @@ pub(super) unsafe fn paint_vert(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4]
             let (y, bh) = slots[slot];
             let r = RECT { left: lft, top: y, right: rgt, bottom: y + bh };
             let mid = y + bh / 2;
-            let away = crate::opt(crate::Opt::OwnMonitor) != 0 && b.mon == 0;
+            let away = crate::own_monitor() && b.mon == 0;
             let act = !away && b.wins.contains(&fg);
             let att = !act && flash_phase() && flashing_in(&b.wins);
             if att {

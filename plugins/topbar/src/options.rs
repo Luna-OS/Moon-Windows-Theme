@@ -54,6 +54,11 @@ pub(crate) fn opt(o: Opt) -> u32 {
     opt_vals()[o as usize].load(Relaxed)
 }
 
+/// Each monitor's bar shows only the windows on it (the default).
+pub(crate) fn own_monitor() -> bool {
+    opt(Opt::AllWindows) == 0
+}
+
 /// Windows-style Start's Recent layout. The original toggle saved 1.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u32)]
