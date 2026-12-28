@@ -34,7 +34,7 @@ Every workspace exe lands in `target\release`. Close a running `plugin-launcher.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\shot-window.ps1 rust-settings out.png
-powershell -ExecutionPolicy Bypass -File scripts\shot-window.ps1 rust-explorer out.png C:\Windows
+powershell -ExecutionPolicy Bypass -File scripts\shot-window.ps1 wintools out.png
 ```
 
 All of them in light and dark at once, into `target\shots`: `scripts\shot-all.ps1`. The QA checklist is in `qa.md`.
@@ -42,7 +42,7 @@ All of them in light and dark at once, into `target\shots`: `scripts\shot-all.ps
 ## Update an installed plugin (needs a person)
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\update-plugin.ps1 <rust-search|rtaskmgr-win32|topbar|rust-explorer|wiztree|photoview|rust-settings|debloat>
+powershell -ExecutionPolicy Bypass -File scripts\update-plugin.ps1 <rust-search|rtaskmgr-win32|topbar|wiztree|photoview|rust-settings|debloat>
 ```
 
 It rebuilds the plugins, refreshes `payload\` and runs `plugin-launcher update <plugin>` through `explorer.exe`. A UAC window opens:

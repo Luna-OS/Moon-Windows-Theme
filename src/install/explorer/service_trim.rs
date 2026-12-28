@@ -1,6 +1,5 @@
 use super::service_state::{
-    NO_LONGER_TRIMMED, RestoreOutcome, ServiceError, ServiceOps, ServiceState, apply_service_trim_services,
-    restore_service_setting, restore_service_trim_services,
+    ServiceError, ServiceOps, ServiceState, restore_service_trim_services,
 };
 use super::*;
 
@@ -114,30 +113,6 @@ impl ServiceOps for WinServiceOps {
     fn protected_service_skipped(&self, _name: &str) -> String {
         t!("защищённая служба пропущена", "protected service was skipped", ar: "تم تخطي خدمة محمية", ja: "保護されたサービスをスキップしました", pt: "serviço protegido ignorado", zh: "已跳过受保护的服务", cs: "chráněná služba byla přeskočena", es: "se omitió el servicio protegido", de: "geschützter Dienst wurde übersprungen", fr: "service protégé ignoré", tr: "korumalı hizmet atlandı", tw: "已略過受保護的服務", ko: "보호된 서비스를 건너뛰었습니다", uk: "захищену службу пропущено", pl: "pominięto chronioną usługę").into()
     }
-}
-
-/// An update gives back what an older version turned off, once: a service the user turns off later stays off.
-pub(super) fn give_back_services() {
-    let ops = WinServiceOps;
-    for name in NO_LONGER_TRIMMED {
-        let state = format!("{name}State");
-        soft(name, restore_once([(RX_STATE, name), (RX_STATE, &state)], || {
-            match restore_service_setting(&ops, name).map_err(|e| e.message)? {
-                RestoreOutcome::NoBackup => Ok(false),
-                RestoreOutcome::Restored => Ok(true),
-                RestoreOutcome::ProtectedWarning(msg) => {
-                    soft(name, Err(msg));
-                    Ok(true)
-                }
-            }
-        }, remove_dword).map(|_| ()));
-    }
-}
-
-pub(super) fn apply_service_trim() {
-    apply_service_trim_services(&WinServiceOps, |name, msg| soft(name, Err(msg)));
-    soft(SPLIT_VALUE, backup_and_set((SPLIT_KEY, SPLIT_VALUE), (RX_STATE, SPLIT_VALUE),
-        0x4000000, trim_read, trim_write, remove_dword).map(|_| ()));
 }
 
 pub(super) fn restore_service_trim() -> Result<(), String> {

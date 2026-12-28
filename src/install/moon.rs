@@ -1,8 +1,8 @@
 //! The other Moon apps, downloaded from their own releases and installed for the signed-in user when they are missing: Moon Explorer
-//! (folders open in it) and Moon Snip (screenshots). They update themselves. Uninstall removes one only when this installer
+//! (folders open in it), Moon Snip (screenshots) and Lu Wallpaper (live wallpapers). They update themselves. Uninstall removes one only when this installer
 //! brought it.
 use crate::*;
-use winrust_common::{moon_explorer, moon_snip};
+use winrust_common::{lu_wallpaper, moon_explorer, moon_snip};
 
 struct App {
     title: &'static str,
@@ -56,9 +56,43 @@ const SNIP: App = App {
     uninstall: "/S",
 };
 
+const LU: App = App {
+    title: "Lu Wallpaper",
+    state: r"HKLM\SOFTWARE\plugin-launcher\lu-wallpaper",
+    exe: lu_wallpaper::exe_in,
+    find: || {
+        let sid = &init().ok()?.sid;
+        lu_wallpaper::find(|k, n| reg_str(&i18n::reg::for_user(k, sid), n))
+    },
+    fetch: |dir| {
+        let (release, setup) = (dir.join("release.json"), dir.join("lu-wallpaper-setup.exe"));
+        crate::update::download(lu_wallpaper::RELEASE_API, &release)?;
+        let text = fs::read_to_string(&release).map_err(|e| e.to_string())?;
+        let url = lu_wallpaper::setup_url(&text).ok_or("Lu Wallpaper: no Windows installer in the latest release")?;
+        crate::update::download(url, &setup).map(|()| setup)
+    },
+    silent: "--silent",
+    uninstaller: |exe| Some(exe.with_file_name("lu-wallpaper-ui.exe")),
+    uninstall: "--uninstall --silent",
+};
+
 pub(crate) fn mx_installed() -> bool { EXPLORER.installed() }
-pub(crate) fn mx_install() -> Result<(), String> { EXPLORER.install() }
-pub(crate) fn mx_uninstall() -> Result<(), String> { EXPLORER.remove() }
+pub(crate) fn mx_install() -> Result<(), String> {
+    EXPLORER.install()?;
+    settle_folders();
+    Ok(())
+}
+pub(crate) fn mx_uninstall() -> Result<(), String> {
+    folders_off()?;
+    EXPLORER.remove()
+}
+fn settle_folders() {
+    if let Some(exe) = EXPLORER.path().filter(|p| p.is_file()) { soft("Moon Explorer", folders_on(&exe)); }
+}
+
+pub(crate) fn lw_installed() -> bool { LU.installed() }
+pub(crate) fn lw_install() -> Result<(), String> { LU.install() }
+pub(crate) fn lw_uninstall() -> Result<(), String> { LU.remove() }
 
 pub(crate) fn sn_installed() -> bool { SNIP.installed() }
 pub(crate) fn sn_install() -> Result<(), String> {
@@ -83,6 +117,9 @@ pub(crate) fn sn_uninstall() -> Result<(), String> {
 
 /// What stands in the way of the installed parts goes, also after an update that only swapped files.
 pub(crate) fn settle() {
+    // the file manager earlier versions brought along
+    if rx_installed() { soft("rust-explorer", rx_uninstall()); }
+    if mx_installed() { settle_folders(); }
     if bar_dir().join("topbar.exe").is_file() { soft("Moon Snap", snap_bar_off()); }
     if sn_installed() { soft("Snipping Tool", snipping_off(SNIP.state)); }
     if lk_installed() { soft("Windhawk", windhawk_off()); }

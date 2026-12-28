@@ -54,7 +54,7 @@ pub(crate) unsafe fn launch_instance(button: DragButton) {
             let w = w as HWND;
             let exe = exe_of(w);
             here::expect(&exe);
-            if let Some(rx) = file_manager::replacement().filter(|_| file_manager::window(w, &exe)) {
+            if let Some(rx) = file_manager::replacement().filter(|_| file_manager::window(&exe)) {
                 open_file_manager(&rx, true);
             } else if std::path::Path::new(&exe).file_name().is_some_and(|n| n.eq_ignore_ascii_case("explorer.exe")) {
                 i18n::launch::program("explorer.exe"); // Explorer's windows have no app id to activate (#880)

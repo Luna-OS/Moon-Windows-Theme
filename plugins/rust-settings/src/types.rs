@@ -175,6 +175,7 @@ pub(crate) enum Cmd {
     PickUpdate(String),
     PickAllUpdates, // every optional update
     Wallpaper, LockWallpaper, LockFromDesktop,
+    ProfilePicture, NoProfilePicture,
     /// Opens a site with free wallpapers in the browser.
     WallpaperSite(&'static str),
     OpenShortcuts(Option<&'static str>),

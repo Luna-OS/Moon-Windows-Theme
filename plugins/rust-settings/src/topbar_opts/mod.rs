@@ -219,7 +219,7 @@ pub(super) fn flag_state(id: u8) -> Option<bool> {
         55 => clock_format().week,
         56 => clock_format().date_first,
         57 => clock_format().inline,
-        70..=77 => return enhancements::flag(id),
+        70..=71 => return enhancements::flag(id),
         60..=69 => return editors::extra_flag_state(id),
         START_POWER_FLAG_BASE..=96 => appdata_dir().is_none_or(|d| start_power_shown_in(&d, id - START_POWER_FLAG_BASE)),
         _ => {
@@ -260,7 +260,7 @@ pub(crate) fn toggle_flag(id: u8) {
             }
             set_clock_format(f);
         }
-        70..=77 => enhancements::toggle(id),
+        70..=71 => enhancements::toggle(id),
         60..=69 => editors::extra_toggle_flag(id),
         START_POWER_FLAG_BASE..=96 => {
             if let Some(d) = appdata_dir() {
@@ -285,12 +285,10 @@ pub(crate) fn choice_value<const ID: u8>() -> String {
 }
 
 pub(crate) fn choices(id: u8) -> (Vec<String>, Option<usize>) {
-    if matches!(id, 80..=84) { return enhancements::choices(id); }
     sections::choices(id)
 }
 
 pub(crate) fn choose(id: u8, i: usize) {
-    if matches!(id, 80..=84) { return enhancements::choose(id, i); }
     sections::choose(id, i);
 }
 
@@ -441,7 +439,7 @@ mod tests {
         let (list, sel) = choices(29);
         assert_eq!(list, ["Обычная", "Быстрая", "Выкл."]);
         assert!(sel.is_some_and(|i| i < 3));
-        // Choice 29 must not collide with any other BarOpt choice ID in sections, editors, or enhancements.
+        // Choice 29 must not collide with any other BarOpt choice ID in sections, or editors.
         let mut seen = HashSet::new();
         for view in [cards::TopbarView::Island, cards::TopbarView::Position, cards::TopbarView::Buttons, cards::TopbarView::Windows, cards::TopbarView::Shots, cards::TopbarView::Clock, cards::TopbarView::More, cards::TopbarView::Enhancements] {
             for row in sections::rows_for(view) {

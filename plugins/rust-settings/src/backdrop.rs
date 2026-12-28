@@ -91,10 +91,12 @@ pub fn set(file: &str) -> Result<(), String> {
     if let Some(key) = chosen() {
         wallpaper::set_screen(&key, Path::new(file)).map_err(|e| e.to_string())?;
         live_wallpaper::off_on(&key);
+        live::lu::stopped();
         return Ok(());
     }
     wallpaper::set_everywhere(file).map_err(|e| e.to_string())?;
     live_wallpaper::off();
+    live::lu::stopped();
     wallpaper::end_slideshow();
     Ok(())
 }

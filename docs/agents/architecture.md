@@ -22,8 +22,6 @@ parts of Windows. Each program is its own exe; none of them links to another. Th
 | `rust-search` | `rs.exe`, `rs-launcher.exe` | NTFS file search service (reads the MFT, follows the USN journal, answers over a named pipe) and the Alt+Space launcher. Own project: `plugins/rust-search/AGENTS.md`. |
 | `rtaskmgr-win32` | `Task manager.exe` | Task manager; installed as an IFEO Debugger for `taskmgr.exe`. Ships `rs-du.exe` and `debloat.exe` (for optional Speed page actions, not run automatically) next to it. |
 | `topbar` | `topbar.exe`, `reshell.exe` | The taskbar replacement and its hotkey helper. `plugins/topbar/AGENTS.md`. |
-| `rust-explorer` | `rust-explorer.exe`, `rs-shell.exe` | File manager, desktop and shell replacement. `plugins/rust-explorer/AGENTS.md`. |
-| `rust-explorer-app` | `rust-explorer.exe` | The same file manager without replacing Explorer. |
 | `wiztree` | `wiztree.exe` | Disk usage treemap from the NTFS MFT, or a directory walk on ReFS and other file systems (`common::mft`). |
 | `photoview` | `photoview.exe` | Image viewer (WIC). |
 | `rust-settings` | `rust-settings.exe`, `rs-wallpaper.exe` | Settings app. `plugins/rust-settings/AGENTS.md`. `rs-wallpaper.exe` plays video wallpapers behind the desktop icons; the two talk through `%APPDATA%\MoonShell\wallpaper.txt` (`common/src/live_wallpaper.rs`). |
@@ -73,7 +71,7 @@ same `Rec` map and `totals` aggregation.
 `plugins/rs-wallpaper/src/host.rs` selects the desktop host by window style rather than OS version (sending `0x052C` to `Progman` first in all cases):
 
 - **Windows 11 24H2/25H2 Raised Desktop (`WS_EX_NOREDIRECTIONBITMAP` on `Progman`):** surfaces are created as `WS_EX_LAYERED` (`SetLayeredWindowAttributes` with `LWA_ALPHA` `0xFF`) `WS_CHILD | WS_CLIPSIBLINGS` children of `Progman`, positioned in host client coordinates (handling negative virtual-desktop origins) directly below `SHELLDLL_DefView`. `ZOrderGuard` installs an out-of-context `SetWinEventHook` (`WINEVENT_SKIPOWNPROCESS`, scoped to `Progman`'s PID) that posts a coalesced `WM_ZORDER` to the main message loop; `restack_plan` checks `GetWindow(..., GW_HWNDNEXT)` before calling `SetWindowPos` so restacking is idempotent across single and multi-monitor layouts, and retries transiently if `SHELLDLL_DefView` is not yet present.
-- **Win10 / Win11 <=23H2 Explorer and `rust-explorer --desktop`:** `Progman` does not carry `WS_EX_NOREDIRECTIONBITMAP`, so `rs-wallpaper` uses the legacy `WorkerW` host (child `WorkerW` for `rust-explorer --desktop`, top-level `WorkerW` sibling after `SHELLDLL_DefView` for older Explorer) with `ex_style == 0`, no `WS_EX_LAYERED`, and no WinEvent hook.
+- **Win10 / Win11 <=23H2 Explorer:** `Progman` does not carry `WS_EX_NOREDIRECTIONBITMAP`, so `rs-wallpaper` uses the legacy `WorkerW` host (top-level `WorkerW` sibling after `SHELLDLL_DefView` for older Explorer) with `ex_style == 0`, no `WS_EX_LAYERED`, and no WinEvent hook.
 
 ## Where to start for common tasks
 

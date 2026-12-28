@@ -83,8 +83,25 @@ unsafe extern "system" fn menu_pick_tick(bar: HWND, _: u32, _: usize, _: u32) {
         tip.activate();
     } else {
         PostMessageW(focus, WM_INPUTLANGCHANGEREQUEST, 0, pick.layout.0 as isize);
+        everywhere(pick.layout.0);
     }
     refresh_lang();
+}
+
+/// The request above reaches one program only: the others follow, unless Windows is set to keep a layout per window.
+unsafe fn everywhere(layout: HKL) {
+    let mut per_window = 0i32;
+    if SystemParametersInfoW(SPI_GETTHREADLOCALINPUTSETTINGS, 0, (&raw mut per_window).cast(), 0) != 0 && per_window != 0 {
+        return;
+    }
+    SystemParametersInfoW(SPI_SETDEFAULTINPUTLANG, 0, (&raw const layout).cast_mut().cast(), 0); // programs started from now on
+    PostMessageW(HWND_BROADCAST, WM_INPUTLANGCHANGEREQUEST, 0, layout as isize);
+}
+
+/// Makes `layout` the one Windows starts with, and switches to it now.
+unsafe fn always(layout: HKL) {
+    SystemParametersInfoW(SPI_SETDEFAULTINPUTLANG, 0, (&raw const layout).cast_mut().cast(), SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
+    everywhere(layout);
 }
 
 /// The picker's row of an input method, told the way Windows' own switcher does: the language, under it the keyboard or the
@@ -157,11 +174,18 @@ unsafe fn picker(cx: i32, bar: HWND) {
     let (list, cur) = choices(false);
     let several = |k: HKL| list.iter().filter(|o| o.0 as u16 == k as u16).count() > 1;
     let mut items: Vec<fly::MItem> = list.iter().map(|&k| picker_row(k, several(k.0)).on(k == cur)).collect();
+    // the keyboard in use, kept for every sign-in; an IME has no layout of its own to start with
+    let keep = (list.len() > 1 && cur.1.is_none()).then_some(cur.0);
+    if let Some(layout) = keep {
+        let keyboard = language_name(layout as usize as u16);
+        items.push(fly::MItem::new(tf!("Всегда начинать с: {keyboard}", "Always start with {keyboard}", ar: "البدء دائمًا بـ {keyboard}", ja: "常に {keyboard} で開始", pt: "Sempre iniciar com {keyboard}", zh: "始终以 {keyboard} 开始", es: "Empezar siempre con {keyboard}", tw: "一律以 {keyboard} 開始", uk: "Завжди починати з: {keyboard}", fr: "Toujours démarrer avec {keyboard}", de: "Immer mit {keyboard} starten", tr: "Her zaman {keyboard} ile başla", pl: "Zawsze zaczynaj od: {keyboard}")));
+    }
     items.push(fly::MItem::new(t!("Параметры клавиатуры", "Keyboard settings", ar: "إعدادات لوحة المفاتيح", ja: "キーボード設定", pt: "Configurações do teclado", zh: "键盘设置", es: "Configuración del teclado", fr: "Paramètres du clavier", tw: "鍵盤設定", uk: "Параметри клавіатури", de: "Tastatureinstellungen", pl: "Ustawienia klawiatury")).sep());
     let head = (null_mut(), "\u{E775}", t!("Язык ввода", "Input language", ar: "لغة الإدخال", ja: "入力言語", pt: "Idioma de entrada", zh: "输入语言", es: "Idioma de entrada", de: "Eingabesprache", fr: "Langue de saisie", tr: "Giriş dili", tw: "輸入語言", uk: "Мова вводу", pl: "Język wprowadzania").to_string(), t!("Win+Пробел — следующий", "Win+Space — next one", ar: "Win+Space — التالية", ja: "Win+Space — 次の言語", pt: "Win+Espaço — o próximo", zh: "Win+Space — 下一个", es: "Win+Espacio — el siguiente", de: "Win+Leertaste — nächste", fr: "Win+Espace — suivante", tr: "Win+Space - sonraki dil", tw: "Win+Space — 下一個", uk: "Win+Пробіл — наступна", pl: "Win+Spacja — następny").to_string());
     let (rows, seen) = (list.clone(), choices(true).1);
     fly::menu(cx, Some(head), items, move |i| match list.get(i) {
         Some(&k) => queue_menu_pick(bar, target, k),
+        None if i == list.len() && let Some(layout) = keep => always(layout),
         None if winrust_common::settings::explorer_shell() => open(&wide("ms-settings:regionlanguage")),
         // without Explorer the page needs the shell borrowed and could open a file window instead (#328): the classic
         // input languages dialog needs no shell

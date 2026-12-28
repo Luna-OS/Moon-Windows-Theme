@@ -92,6 +92,7 @@ pub fn off() {
         l.set_video(None, "");
         let _ = l.save();
     }
+    crate::lu_wallpaper::close(None);
 }
 
 /// The same for the display `monitor` alone.
@@ -100,6 +101,11 @@ pub fn off_on(monitor: &str) {
     if l.video_for(monitor).is_some() {
         l.set_video(Some(monitor), "");
         let _ = l.save();
+    }
+    let all = displays();
+    let at: Vec<_> = all.iter().map(|d| (d.rect.0, d.rect.1)).collect();
+    if let Some(n) = all.iter().position(|d| d.key == monitor).and_then(|i| crate::lu_wallpaper::number(&at, i)) {
+        crate::lu_wallpaper::close(Some(n));
     }
 }
 

@@ -150,6 +150,7 @@ pub(super) unsafe fn on_lbuttondown(hwnd: HWND, lp: LPARAM) -> LRESULT {
                 sidebar::Nav::Search => sidebar::focus_search(hwnd),
                 sidebar::Nav::Item(i) => sidebar::open(hwnd, i),
                 sidebar::Nav::User => goto(hwnd, PAGE_KEYS.len() - 1),
+                sidebar::Nav::Face => profile::choose(hwnd),
             },
             Some(Act::Cmd(cmd)) => {
                 let label = APP.with_borrow(|a| row_at_scrolled(a, rc.right, (lp & 0xFFFF) as i16 as i32, (lp >> 16) as i16 as i32).and_then(|i| match a.pages.get(a.page)?.rows.get(i)? {

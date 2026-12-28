@@ -42,7 +42,7 @@ MoonShell uses three patterns depending on how the program receives keys:
 
 ### A. Window-local keys (`WM_KEYDOWN | WM_SYSKEYDOWN`)
 
-Used by `rust-explorer`, `rtaskmgr-win32`, `photoview`, and `wiztree`.
+Used by `rtaskmgr-win32`, `photoview`, and `wiztree`.
 
 - Read `let mods = winrust_common::shortcuts::current_mods();` and match with `shortcuts::get(Action::...).matches(mods, vk)`
   (or grab `shortcuts::snapshot()` once when checking several actions).
@@ -53,7 +53,7 @@ Used by `rust-explorer`, `rtaskmgr-win32`, `photoview`, and `wiztree`.
 
 ### B. Global `RegisterHotKey`
 
-Used by `rs-launcher`, `rtaskmgr-win32`, and `rs-shell`.
+Used by `rs-launcher` and `rtaskmgr-win32`.
 
 - On window creation, call `winrust_common::shortcuts::allow_broadcast(hwnd as _)` so UIPI does not drop the broadcast when the
   window runs elevated.

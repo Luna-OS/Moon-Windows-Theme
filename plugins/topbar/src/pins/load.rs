@@ -148,7 +148,7 @@ unsafe fn taskband_links() -> Vec<((String, String), PathBuf)> {
 /// Pinned apps (the .lnk files Windows keeps for the taskbar) with their icons and target exe.
 pub(crate) unsafe fn load_pins() {
     let Some(appdata) = std::env::var_os("APPDATA") else { return };
-    let replacement = i18n::replacement_file_manager();
+    let replacement = i18n::file_manager();
     file_manager::set_replacement(replacement.clone());
     PINS.with_borrow_mut(|pins| pins.drain(..).for_each(|p| { DestroyIcon(p.icon); }));
     let dir = PathBuf::from(appdata).join(r"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar");

@@ -1,7 +1,7 @@
-//! Night Light schedule (#1831): the time window saved here and applied by the rs-shell overlay.
+//! Night Light schedule (#1831): the time window saved here and applied by the bar.
 //!
 //! Stored next to the filter's `Kelvin` as `SchedFrom`/`SchedTo` (minutes since midnight); both absent or equal = off.
-//! `SchedApplied` is the state the overlay last set: it is cleared on every change so the overlay looks again at once.
+//! `SchedApplied` is the state the bar last set: it is cleared on every change so the bar looks again at once.
 
 use crate::sys;
 use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RegDeleteKeyValueW};

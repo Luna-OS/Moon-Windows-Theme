@@ -17,10 +17,7 @@ mod tests {
         let names: Vec<&str> = table
             .lines()
             .filter_map(|l| l.trim().strip_prefix("name: "))
-            .map(|n| match n.split(',').next().unwrap() {
-                "RUST_EXPLORER" => "rust-explorer",
-                quoted => quoted.trim_matches('"'),
-            })
+            .map(|n| n.split(',').next().unwrap().trim_matches('"'))
             .collect();
         assert!(names.contains(&"moon-explorer") && names.len() >= 12, "PLUGINS table not read: {names:?}");
         names

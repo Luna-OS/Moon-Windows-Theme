@@ -49,67 +49,9 @@ pub(crate) fn user_name() -> String {
     .clone()
 }
 
-/// The picture of that account, or null when it has none: Windows keeps the sizes it made of it listed under
-/// HKLM\...\AccountPicture\Users\<the account's SID>. Loaded once.
-unsafe fn account_picture() -> *mut GpImage {
-    use windows_sys::Win32::{
-        Graphics::GdiPlus::GdipLoadImageFromFile,
-        Security::{Authorization::ConvertSidToStringSidW, GetTokenInformation, TOKEN_QUERY, TOKEN_USER, TokenUser},
-        System::{Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW}, Threading::{GetCurrentProcess, OpenProcessToken}},
-    };
-    thread_local! { static PICTURE: Cell<Option<isize>> = const { Cell::new(None) }; }
-    if let Some(p) = PICTURE.get() {
-        return p as *mut GpImage;
-    }
-    let mut img: *mut GpImage = null_mut();
-    let mut tok = null_mut();
-    if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut tok) != 0 {
-        let mut buf = [0u64; 64];
-        let mut need = 0;
-        let mut sid = null_mut();
-        if GetTokenInformation(tok, TokenUser, buf.as_mut_ptr() as _, size_of_val(&buf) as u32, &mut need) != 0 && ConvertSidToStringSidW((*(buf.as_ptr() as *const TOKEN_USER)).User.Sid, &mut sid) != 0 {
-            let len = (0..).take_while(|&i| *sid.add(i) != 0).count();
-            let key = wide(&format!(r"SOFTWARE\Microsoft\Windows\CurrentVersion\AccountPicture\Users\{}", String::from_utf16_lossy(std::slice::from_raw_parts(sid, len))));
-            windows_sys::Win32::Foundation::LocalFree(sid as _);
-            // 96 px is enough for the small round picture at any scale; the others in case that one is missing
-            for size in ["Image96", "Image192", "Image64", "Image48"] {
-                let mut path = [0u16; 520];
-                let mut n = (path.len() * 2) as u32;
-                if RegGetValueW(HKEY_LOCAL_MACHINE, key.as_ptr(), wide(size).as_ptr(), RRF_RT_REG_SZ, null_mut(), path.as_mut_ptr().cast(), &mut n) == 0 && GdipLoadImageFromFile(path.as_ptr(), &mut img) == 0 && !img.is_null() {
-                    break;
-                }
-                img = null_mut();
-            }
-        }
-        CloseHandle(tok);
-    }
-    PICTURE.set(Some(img as isize));
-    img
-}
-
-/// The account's picture as a disc `s` px across at (x, y). false = the account has none (nothing is drawn).
+/// The user's picture as a disc `s` px across at (x, y). false = there is none (nothing is drawn).
 pub(crate) unsafe fn draw_avatar(dc: HDC, x: f32, y: f32, s: f32) -> bool {
-    use windows_sys::Win32::Graphics::GdiPlus::{GdipCreateTexture, GdipDeleteBrush, GdipFillEllipse, GdipGetImageHeight, GdipGetImageWidth, GdipScaleTextureTransform, GdipTranslateTextureTransform, GpBrush, GpTexture, MatrixOrderAppend, WrapModeClamp};
-    let img = account_picture();
-    let g = if img.is_null() { null_mut() } else { canvas(dc) };
-    if g.is_null() {
-        return false;
-    }
-    let (mut iw, mut ih) = (0u32, 0u32);
-    GdipGetImageWidth(img, &mut iw);
-    GdipGetImageHeight(img, &mut ih);
-    let mut brush: *mut GpTexture = null_mut();
-    let ok = iw > 0 && ih > 0 && GdipCreateTexture(img, WrapModeClamp, &mut brush) == 0 && !brush.is_null();
-    if ok {
-        // the picture fills the disc: scaled by its shorter side and centred, then moved to where the disc is
-        let k = s / iw.min(ih) as f32;
-        GdipScaleTextureTransform(brush, k, k, MatrixOrderAppend);
-        GdipTranslateTextureTransform(brush, x - (iw as f32 * k - s) / 2.0, y - (ih as f32 * k - s) / 2.0, MatrixOrderAppend);
-        GdipFillEllipse(g, brush as *mut GpBrush, x, y, s, s);
-        GdipDeleteBrush(brush as *mut GpBrush);
-    }
-    GdipDeleteGraphics(g);
-    ok
+    winrust_common::avatar::draw(dc, x, y, s)
 }
 
 /// Windows has an update waiting for a restart (Settings, Windows Update: "Restart required"): it leaves this key

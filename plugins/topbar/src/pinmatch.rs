@@ -169,7 +169,7 @@ pub(crate) fn pick_doc_pin<'a>(
         let Some(doc) = pin_document(target, args) else { continue };
         let direct = is_doc_path(target);
         if direct {
-            if exe.ends_with(r"\explorer.exe") || exe.ends_with(r"\rust-explorer.exe") {
+            if exe.ends_with(r"\explorer.exe") || exe.ends_with(r"\moon-explorer.exe") {
                 continue;
             }
         } else if !same_exe(target, exe) {

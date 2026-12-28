@@ -40,13 +40,17 @@ Stop-Process $w -Force
 New-Item -ItemType Directory -Force "$env:ProgramData\MoonShell" | Out-Null
 [System.IO.File]::WriteAllText("$env:ProgramData\MoonShell\bar-opacity.txt", '85')
 
-$code = Invoke-MoonShell 'install', 'topbar', 'moon-look', 'moon-explorer', 'moon-snip', 'rust-search', 'rust-settings', '--yes'
+$code = Invoke-MoonShell 'install', 'topbar', 'moon-look', 'moon-explorer', 'moon-snip', 'lu-wallpaper', 'rust-search', 'rust-settings', '--yes'
 if ($code) { $bad += "install ended with $code" }
 Get-Content "$env:ProgramData\plugin-launcher\install.log" -ErrorAction SilentlyContinue | Write-Host
 Start-Sleep 8; Shot '2-desktop'
 foreach ($n in 'topbar', 'reshell') { if (-not (Get-Process $n -ErrorAction SilentlyContinue)) { $bad += "$n is not running" } }
 if (-not (Test-Path "$env:LOCALAPPDATA\moon-explorer\current\moon-explorer.exe")) { $bad += 'Moon Explorer is not installed' }
 if (-not (Test-Path "$env:LOCALAPPDATA\Moon Snip\moon-snip.exe")) { $bad += 'Moon Snip is not installed' }
+if (-not (Test-Path "$env:LOCALAPPDATA\Programs\Lu Wallpaper\lu-wallpaper.exe")) { $bad += 'Lu Wallpaper is not installed' }
+$verb = (Get-Item 'HKCU:\Software\Classes\Folder\shell\open\command' -ErrorAction SilentlyContinue)
+if (-not $verb -or $verb.GetValue('') -notlike '*moon-explorer.exe*') { $bad += 'folders do not open in Moon Explorer' }
+if (Test-Path "$env:ProgramFiles\rust-explorer") { $bad += 'the old file manager was installed' }
 if ((& $wallpaper) -notlike '*moon-night.jpg') { $bad += "wallpaper: $(& $wallpaper)" }
 $opacity = (Get-Content "$env:ProgramData\MoonShell\bar-opacity.txt" -Raw).Trim()
 if ($opacity -ne '0') { $bad += "the bar is still $opacity % opaque" }
@@ -120,6 +124,12 @@ if ($start) { Click $start; Start-Sleep 3; Shot '3-start'; Press 0x1B; Start-Sle
 Press 0x5B; Start-Sleep 3; Shot '3-windows-start'; Press 0x1B; Start-Sleep 1
 Start-Process "$env:ProgramFiles\rust-settings\rust-settings.exe"; Start-Sleep 5; Shot '4-settings'
 Get-Process rust-settings -ErrorAction SilentlyContinue | Stop-Process -Force
+Start-Process "$env:ProgramFiles\rust-settings\rust-settings.exe" wallpaper; Start-Sleep 12; Shot '4-settings-wallpaper'
+Get-Process rust-settings -ErrorAction SilentlyContinue | Stop-Process -Force
+Start-Process "$env:ProgramFiles\rust-settings\rust-settings.exe" about; Start-Sleep 5; Shot '4-settings-about'
+Get-Process rust-settings -ErrorAction SilentlyContinue | Stop-Process -Force
+Start-Process explorer.exe 'C:\Windows\Web'; Start-Sleep 8; Shot '4-folder'
+Get-Process moon-explorer -ErrorAction SilentlyContinue | Stop-Process -Force
 Post 'rs_launcher' 0x0312 1; Start-Sleep 3; Shot '4-search'; Press 0x1B; Start-Sleep 1
 Start-Process notepad; Start-Sleep 3; Shot '5-app'
 
@@ -127,6 +137,8 @@ $code = Invoke-MoonShell 'rollback', '--yes'
 if ($code) { $bad += "rollback ended with $code" }
 Start-Sleep 5; Shot '6-removed'
 if (Get-Process topbar -ErrorAction SilentlyContinue) { $bad += 'topbar still runs after the removal' }
+$verb = (Get-Item 'HKCU:\Software\Classes\Folder\shell\open\command' -ErrorAction SilentlyContinue)
+if ($verb -and $verb.GetValue('') -like '*moon-explorer*') { $bad += 'folders still point to Moon Explorer after the removal' }
 if ((& $wallpaper) -ne $before) { $bad += "wallpaper not restored: '$(& $wallpaper)' instead of '$before'" }
 if ($bad) { $bad | ForEach-Object { Write-Host "FAILED: $_" }; exit 1 }
 Write-Host 'install, look and removal: OK'

@@ -151,13 +151,7 @@ pub(crate) unsafe fn click(hwnd: HWND, id: usize) {
             let i = i - ID_CHECK;
             if !locked(i) {
                 MSG.lock().unwrap().0.clear(); // an old error would hide what the choice does
-                let on = if PLUGINS[i].name == "wintools" { wt_toggle_bundle() } else { !SELECTED[i].fetch_xor(true, Relaxed) };
-                let link = linked(PLUGINS[i].name, on).and_then(|(other, v)| Some((PLUGINS.iter().position(|p| p.name == other)?, v)));
-                let (set, memory) = drag(DRAGGED.get(), i, link, |o| SELECTED[o].load(Relaxed));
-                if let Some((o, v)) = set {
-                    SELECTED[o].store(v, Relaxed);
-                }
-                DRAGGED.set(memory);
+                if PLUGINS[i].name == "wintools" { wt_toggle_bundle(); } else { SELECTED[i].fetch_xor(true, Relaxed); }
             }
             repaint();
         }
@@ -178,14 +172,11 @@ pub(crate) unsafe fn click(hwnd: HWND, id: usize) {
                 text.push_str(&tf!("Будет удалено: {} (вернутся стандартные части Windows).", "To be removed: {} (the stock Windows parts come back).", ar: "ستُزال: {} (وتعود أجزاء Windows الأصلية).", ja: "削除されるもの: {} (Windows 標準の部品が元に戻ります)。", pt: "Serão removidos: {} (as partes originais do Windows voltam).", zh: "将移除：{}（系统自带的 Windows 部件会恢复）。", es: "Se quitará: {} (vuelven las partes originales de Windows).", de: "Wird entfernt: {} (die Standardteile von Windows kommen zurück).", fr: "À supprimer : {} (les composants Windows d’origine seront restaurés).", tr: "Kaldırılacak: {} (Windows'un kendi bileşenleri geri gelir).", tw: "將移除：{}（Windows 原廠元件將會還原）。", uk: "Буде видалено: {} (повернуться стандартні компоненти Windows).", pl: "Do usunięcia: {} (wrócą oryginalne elementy Windows).", names(&rm)));
             }
             // what the big ones change gets its own warning
-            let mut big: Vec<usize> = add.iter().copied().filter(|&i| PLUGINS[i].name == RUST_EXPLORER || !PLUGINS[i].bulk).collect();
+            let mut big: Vec<usize> = add.iter().copied().filter(|&i| !PLUGINS[i].bulk).collect();
             big.sort_by_key(|&i| PLUGINS[i].name != "purge"); // the one that cannot be undone is read first
             for i in big {
                 let warn = if PLUGINS[i].name == "wintools" { wt_warning(wt_selected(), PLUGINS[i].warn.get()) } else { PLUGINS[i].warn.get().to_string() };
                 text.push_str(&format!("\n\n{}: {warn}", PLUGINS[i].title.get()));
-                if let Some(note) = (PLUGINS[i].name == RUST_EXPLORER).then(rx_guests_note).flatten() {
-                    text.push_str(&format!("\n{note}"));
-                }
             }
             if !add.is_empty() {
                 text.push_str(t!("\n\nТочка восстановления создаётся, если включена защита системы.", "\n\nA restore point is made if System Protection is on.", ar: "\n\nتُنشأ نقطة استعادة إذا كانت حماية النظام مفعّلة.", ja: "\n\nシステムの保護が有効なら復元ポイントを作成します。", pt: "\n\nUm ponto de restauração é criado se a Proteção do Sistema estiver ativa.", zh: "\n\n如果已开启系统保护，安装前会创建还原点。", es: "\n\nSe crea un punto de restauración si la Protección del sistema está activada.", de: "\n\nEin Wiederherstellungspunkt wird erstellt, wenn der Systemschutz aktiviert ist.", fr: "\n\nUn point de restauration est créé si la protection du système est activée.", tr: "\n\nSistem Koruması açıksa geri yükleme noktası oluşturulur.", tw: "\n\n如果已開啟系統保護，將會建立還原點。", uk: "\n\nТочка відновлення створюється, якщо увімкнено захист системи.", pl: "\n\nPunkt przywracania zostanie utworzony, jeśli Ochrona systemu jest włączona."));

@@ -12,8 +12,6 @@ pub(super) fn targets(name: &str) -> Vec<PathBuf> {
         "rs-du.exe" => vec![tm_dir().join(name)],
         "debloat.exe" => vec![tm_dir().join(name), db_dir().join(name)],
         "topbar.exe" | "reshell.exe" | "oxid-settings.exe" | "rusty-lyrics.exe" => vec![bar_dir().join(name)],
-        "rust-explorer.exe" => vec![rx_dir().join(name)],
-        "rs-shell.exe" => vec![rx_dir().join(name)],
         "rs-wallpaper.exe" => vec![st_dir().join(name)],
         "wintools.exe" => vec![wt_dir().join(name)],
         "wiztree.exe" => vec![wz_dir().join(name)], // never Program Files\wiztree: that path is also the real WizTree.exe (#410)
@@ -33,7 +31,6 @@ pub(super) fn plugin_files(plugin: &str) -> Vec<(&'static str, PathBuf)> {
             v.extend(crate::install::vbs_exe().map(|p| ("view-bar-spotify.exe", p)));
             v
         }
-        "rust-explorer" => vec![("rust-explorer.exe", rx_dir().join("rust-explorer.exe")), ("rs-shell.exe", rx_dir().join("rs-shell.exe"))],
         "wintools" => vec![("wintools.exe", wt_dir().join("wintools.exe"))],
         "wiztree" => vec![("wiztree.exe", wz_dir().join("wiztree.exe"))],
         "photoview" => vec![("photoview.exe", pv_dir().join("photoview.exe"))],

@@ -135,6 +135,8 @@ pub(crate) unsafe fn run_cmd(hwnd: HWND, label: &str, cmd: Cmd) {
                         }
                     }
                     Cmd::LockWallpaper => wall::lock::choose(hwnd),
+                    Cmd::ProfilePicture => profile::choose(hwnd),
+                    Cmd::NoProfilePicture => profile::clear(hwnd),
                     Cmd::LockFromDesktop => wall::lock::set_from_desktop(),
                     Cmd::WallpaperSite(url) => wall::link::open_site(url),
                     Cmd::Video(v) => {

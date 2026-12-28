@@ -1,5 +1,5 @@
-//! The old File Explorer shortcut and the default Rust shortcut are aliases only while
-//! Rust Explorer handles folders. Native shell windows keep their own taskbar behavior.
+//! Windows' File Explorer shortcut and Moon Explorer's own are one pin while Moon Explorer
+//! handles folders. Native shell windows keep their own taskbar behavior.
 use super::*;
 use i18n::files::{Target, windows_explorer};
 
@@ -18,20 +18,14 @@ pub(super) fn set_replacement(exe: Option<PathBuf>) {
     *INSTALLED.write().unwrap_or_else(|e| e.into_inner()) = exe;
 }
 
-fn default_rust_link(exe: &str, installed: &std::path::Path) -> bool {
-    let key = |p: &str| p.replace('/', "\\").to_lowercase();
-    let exe = key(exe);
-    if key(&installed.to_string_lossy()) == exe {
-        return true;
-    }
-    [("LOCALAPPDATA", r"plugin-launcher\bin\rust-explorer.exe"), ("ProgramFiles", r"topbar\rust-explorer.exe")]
-        .iter().any(|(base, path)| std::env::var_os(base).is_some_and(|base| key(&PathBuf::from(base).join(path).to_string_lossy()) == exe))
+fn own_link(exe: &str, installed: &std::path::Path) -> bool {
+    installed.to_string_lossy().eq_ignore_ascii_case(&exe.replace('/', "\\"))
 }
 
 /// The pin's icon can point at Explorer even for an unrelated namespace target. Read the actual
 /// target for explicit executable links; the stock namespace shortcut has a known AUMID.
 pub(super) unsafe fn is_alias(link: Option<&[u16]>, exe: &str, args: &str, id: &str, installed: &std::path::Path) -> bool {
-    args.trim().is_empty() && (default_rust_link(exe, installed)
+    args.trim().is_empty() && (own_link(exe, installed)
         || (id.eq_ignore_ascii_case(EXPLORER_AUMID) && (exe.is_empty() || windows_explorer(exe)))
         || (windows_explorer(exe) && link.is_none_or(|lnk| link_path(lnk).is_some_and(|p| windows_explorer(&p)))))
 }
@@ -72,7 +66,7 @@ pub(super) unsafe fn target(path: &str, installed: &std::path::Path) -> Option<T
         let lnk = wide(path);
         let direct = link_path(&lnk)?;
         let args = lnk_args(&lnk);
-        if windows_explorer(&direct) || default_rust_link(&direct, installed) {
+        if windows_explorer(&direct) || own_link(&direct, installed) {
             return Target::explorer_args(&expand_env(&args));
         }
         if direct.is_empty() && args.is_empty() && lnk_aumid(&lnk).eq_ignore_ascii_case(EXPLORER_AUMID) {
@@ -86,17 +80,8 @@ pub(super) unsafe fn target(path: &str, installed: &std::path::Path) -> Option<T
     Target::directory(&expand_env(path))
 }
 
-pub(super) unsafe fn window(w: HWND, exe: &str) -> bool {
-    let is = |own: &str| std::path::Path::new(exe).file_name().is_some_and(|name| name.eq_ignore_ascii_case(own));
-    if is("moon-explorer.exe") {
-        return true; // rust-explorer hands every folder to it
-    }
-    if !is("rust-explorer.exe") {
-        return false;
-    }
-    let mut class = [0; 32];
-    let n = GetClassNameW(w, class.as_mut_ptr(), class.len() as i32).max(0) as usize;
-    String::from_utf16_lossy(&class[..n]) == "RustExplorer"
+pub(super) fn window(exe: &str) -> bool {
+    std::path::Path::new(exe).file_name().is_some_and(|name| name.eq_ignore_ascii_case("moon-explorer.exe"))
 }
 
 #[cfg(test)]
@@ -159,7 +144,7 @@ mod tests {
     fn replacement_is_visible_from_the_hook_thread() {
         // kb_hook (WH_KEYBOARD_LL) runs on its own thread: what load_pins sets on the UI thread must be process-wide
         let prev = replacement();
-        let exe = Some(PathBuf::from(r"C:\Program Files\rust-explorer\rust-explorer.exe"));
+        let exe = Some(PathBuf::from(r"C:\Users\me\AppData\Local\Programs\Moon Explorer\moon-explorer.exe"));
         set_replacement(exe.clone());
         let seen = std::thread::spawn(replacement).join().unwrap();
         set_replacement(prev);
@@ -167,7 +152,7 @@ mod tests {
     }
 
     #[test]
-    fn original_and_rust_shortcuts_share_the_first_slot_only_when_replacing_explorer() {
+    fn original_and_own_shortcuts_share_the_first_slot_only_when_replacing_explorer() {
         let dir = std::env::temp_dir().join(format!("moonshell-explorer-pins-{}", std::process::id()));
         std::fs::create_dir(&dir).unwrap();
         unsafe {
@@ -176,9 +161,9 @@ mod tests {
             let windows = expand_env(r"%windir%\explorer.exe");
             let folder = format!("/e,\"{}\"", dir.display());
             let old = shortcut(&dir, "File Explorer.lnk", &windows, "");
-            let rust = shortcut(&dir, "Rust Explorer.lnk", &rx.to_string_lossy(), "");
+            let own = shortcut(&dir, "Moon Explorer.lnk", &rx.to_string_lossy(), "");
             let custom = shortcut(&dir, "My Folder.lnk", &windows, &folder);
-            let files = vec![old.clone(), custom.clone(), rust];
+            let files = vec![old.clone(), custom.clone(), own];
             assert!(is_alias(None, "", "", EXPLORER_AUMID, &rx)); // stock Win11 PIDL-only link
             let enabled = load_pin_files(files.clone(), Some(&rx), false);
             assert_eq!(enabled.len(), 2);

@@ -160,11 +160,6 @@ pub fn mark_autostart_done() {
     suppress_passes(&["RunStuffHasBeenRun", "StartupHasBeenRun"]);
 }
 
-/// ShellAppRuntime needs only the Run marker, even if the overlay has not yet handled startup.
-pub fn suppress_runtime_run() {
-    suppress_passes(&["RunStuffHasBeenRun"]);
-}
-
 fn suppress_passes(names: &[&str]) {
     use windows_sys::Win32::System::{Registry::*, RemoteDesktop::ProcessIdToSessionId};
     let mut sid = 0u32;
@@ -210,33 +205,22 @@ pub fn explorer_ready() -> bool {
 }
 
 /// Windows starts Explorer as the shell: at sign-in, and again at once when it crashes or is killed (Winlogon restarts it),
-/// unless rs-shell replaces it (ReplaceExplorer) or another shell is configured.
+/// unless another shell is configured.
 pub fn explorer_comes() -> bool {
-    (crate::reg::get_dword(r"HKCU\Software\rs-shell", "ReplaceExplorer") != Some(1) || crate::reg::get_dword(r"HKCU\Software\rs-shell", "NativeDesktop") == Some(1))
-        && explorer_is_configured_shell()
-}
-
-/// Pure gate for [`wait_for_explorer`]: matches `rs-shell`'s `DesktopPolicy` where `NativeDesktop = 1`
-/// overrides `ReplaceExplorer = 1` and keeps Windows Explorer alive as the real desktop shell.
-pub(super) fn should_wait_for_explorer(explorer_up: bool, replace_explorer: bool, native_desktop: bool, explorer_configured: bool) -> bool {
-    !explorer_up && (!replace_explorer || native_desktop) && explorer_configured
+    explorer_is_configured_shell()
 }
 
 /// At sign-in Explorer and MoonShell start together, and Explorer becomes the shell only if no other desktop (Progman) or
-/// taskbar (Shell_TrayWnd) is there yet: with the bar or the rust-explorer desktop up first, the session had no shell
-/// Explorer at all, and so no Settings or Game Bar (COM activation fails with 0x80040900). While Explorer is meant to stay
-/// the shell (`ReplaceExplorer` off, or `NativeDesktop = 1` overriding replacement), our windows wait for it. Returns at
-/// once in every other case, gives up when no explorer.exe has appeared within 10 s (it is not coming) and after `max` in
-/// any case. True when Explorer is the shell.
+/// taskbar (Shell_TrayWnd) is there yet: with the bar up first, the session had no shell Explorer at all, and so no Settings or
+/// Game Bar (COM activation fails with 0x80040900). Returns at once when another shell is configured, gives up when no
+/// explorer.exe has appeared within 10 s (it is not coming) and after `max` in any case. True when Explorer is the shell.
 pub fn wait_for_explorer(max: Duration) -> bool {
     let up = || explorer_shell() && explorer_tray();
     let already_up = up();
     if already_up {
         return true;
     }
-    let replace = crate::reg::get_dword(r"HKCU\Software\rs-shell", "ReplaceExplorer") == Some(1);
-    let native = crate::reg::get_dword(r"HKCU\Software\rs-shell", "NativeDesktop") == Some(1);
-    if !should_wait_for_explorer(already_up, replace, native, explorer_is_configured_shell()) {
+    if !explorer_is_configured_shell() {
         return false;
     }
     let t = std::time::Instant::now();
@@ -250,15 +234,9 @@ pub fn wait_for_explorer(max: Duration) -> bool {
     true
 }
 
-pub(super) fn has_desktop(p: u32) -> bool {
-    proc::cmdline(p).is_some_and(|c| c.contains("--desktop"))
-}
-
 pub(super) const LENT: &str = "Local\\MoonShell-ExplorerLent";
 
-/// True while a Settings page holds Explorer as the shell (rs-shell must not raise our desktop then: a desktop raised under it
-/// leaves Settings cloaked, and Explorer stays forever waiting for a window that never shows). A named object, set before our
-/// desktop is ended, so there is no moment where the desktop is gone and Explorer not yet visible as the shell.
+/// True while a Settings page holds Explorer as the shell.
 pub fn explorer_lent() -> bool {
     use windows_sys::Win32::{Foundation::{CloseHandle, ERROR_ACCESS_DENIED, GetLastError}, System::Threading::OpenMutexW};
     let h = unsafe { OpenMutexW(0x0010_0000 /* SYNCHRONIZE */, 0, w(LENT).as_ptr()) };

@@ -40,20 +40,19 @@ warnings follow `|`. Failure is `ERROR` (`ОШИБКА` in Russian).
 ## Replacing running exes
 
 A running exe cannot be overwritten but can be renamed. Update code renames the old one to `<name>.exe.old`, copies the new one
-and sweeps leftovers on the next run. New programs start from the next sign-in, reboot or restart by `rs-shell`. Do not "fix" this
+and sweeps leftovers on the next run. New programs start from the next sign-in, reboot or restart by `reshell`. Do not "fix" this
 with delete-and-copy.
 
 ## Starting programs after FreeConsole
 
 A console exe started with a console of its own (a logon task, or `launch::program`) that calls `FreeConsole()` keeps the closed
 console handles as its std handles. `Command` hands them to every child, and each start fails with "The handle is invalid"
-(os error 6). Clear them once (`detach_console` in `ReShell/src/main.rs`), or give each `Command` null stdio (`quiet` in rs-shell).
+(os error 6). Clear them once (`detach_console` in `ReShell/src/main.rs`), or give each `Command` null stdio.
 Do not drop the error with `let _ =`: log it, or the failure is silent.
 
 ## Never run what hides or replaces the shell
 
-`topbar` hides the taskbar, `rs` replaces Windows Search, `rust-explorer --desktop` takes over the desktop, and `rust-explorer` as the
-shell disables `explorer.exe`. Running them to "try a change" changes the user's live session. Use the tests and
+`topbar` hides the taskbar, `rs` replaces Windows Search. Running them to "try a change" changes the user's live session. Use the tests and
 `scripts\shot-window.ps1` for the windows that are safe to open.
 
 ## One Cargo project lives outside the workspace

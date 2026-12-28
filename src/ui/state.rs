@@ -24,7 +24,6 @@ pub(crate) const ON_ACCENT: u32 = rgb(19, 15, 40); // text and ticks on the acce
 
 thread_local! {
     pub(crate) static PAGE: Cell<u8> = const { Cell::new(0) }; // 0 choosing, 2 working, 3 done
-    pub(crate) static DRAGGED: Cell<Dragged> = const { Cell::new(None) }; // see selection::drag
     pub(crate) static REMOVING_ALL: Cell<bool> = const { Cell::new(false) }; // the job is "remove MoonShell"
     pub(crate) static UPD_ONLY: Cell<bool> = const { Cell::new(false) }; // the desktop picks components to update, nothing is added or removed (#539)
 }
@@ -56,7 +55,7 @@ pub(crate) fn picked() -> Vec<usize> {
 /// What the last job did, (plugin, install?, error) in order: the done page lists it.
 pub(crate) static RESULTS: Mutex<Vec<(usize, bool, Option<String>)>> = Mutex::new(Vec::new());
 
-/// Installable components, in install order (topbar comes before rust-explorer, which needs it).
+/// Installable components, in install order.
 pub(crate) fn ready() -> impl Iterator<Item = usize> {
     (0..PLUGINS.len()).filter(|&i| PLUGINS[i].actions.is_some() && PLUGINS[i].bulk)
 }
@@ -136,7 +135,6 @@ pub(crate) fn wt_toggle_all() -> bool {
 /// tools that replace nothing are picked already.
 pub(crate) fn reset_selection() {
     UPD_ONLY.set(false);
-    DRAGGED.set(None);
     PICK.iter().for_each(|p| p.store(false, Relaxed));
     let fresh = !rows().any(|i| INSTALLED[i].load(Relaxed));
     for i in rows() {

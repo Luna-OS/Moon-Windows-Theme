@@ -122,9 +122,6 @@ members = [
     "plugins/topbar",
     "plugins/rtaskmgr-win32",
     "plugins/rs-du",
-    "plugins/rust-explorer",
-    "plugins/rust-explorer/picker",
-    "plugins/rs-shell",
     "plugins/rs-wallpaper",
     "plugins/wiztree",
     "plugins/photoview",
@@ -161,10 +158,6 @@ path = "src/install/explorer/dword_snapshot.rs"
 name = "explorer-service-state"
 path = "src/install/explorer/service_state.rs"
 
-[[test]]
-name = "explorer-guests"
-path = "src/install/explorer/guests.rs"
-
 [workspace.lints.clippy]
 # Handles are raw pointers everywhere in this WinAPI code; the rest are layout taste, not bugs.
 not_unsafe_ptr_arg_deref = "allow"
@@ -191,9 +184,6 @@ unnecessary_sort_by = "allow"
 
 [lints]
 workspace = true
-
-[profile.release.package.rust-explorer]
-opt-level = 3 # its own ZIP engine: packing 6 % and unpacking 11 % faster, the exe grows by 0.9 MB
 
 [profile.release.package.topbar]
 opt-level = 3 # the macOS style writes its glass and its fills into pixels itself: speed over size

@@ -127,8 +127,8 @@ mod tests {
         let args = |words: &[&str]| words.iter().map(|word| word.to_string()).collect::<Vec<_>>();
         assert!(install_args(&args(&["install", "all", "--yes"])).is_none());
         assert_eq!(
-            install_args(&args(&["install", "rust-explorer", "--dry-run", "topbar", "--json"])),
-            Some(Ok(PreviewArgs { names: vec!["rust-explorer", "topbar"], wintools: None })),
+            install_args(&args(&["install", "moon-explorer", "--dry-run", "topbar", "--json"])),
+            Some(Ok(PreviewArgs { names: vec!["moon-explorer", "topbar"], wintools: None })),
         );
         assert_eq!(
             install_args(&args(&["install", "wintools", "--wintools=notepad,calc", "--dry-run", "--json"])),
@@ -163,8 +163,8 @@ mod tests {
     #[test]
     fn json_keeps_component_order_and_escapes_warnings() {
         assert_eq!(
-            json([("topbar", "Hide the taskbar."), ("rust-explorer", "\"変更\"\tC:\\Temp\n\u{000b}")]),
-            r#"{"components":[{"order":1,"name":"topbar","warning":"Hide the taskbar."},{"order":2,"name":"rust-explorer","warning":"\"変更\"\u0009C:\\Temp\u000a\u000b"}]}"#,
+            json([("topbar", "Hide the taskbar."), ("moon-explorer", "\"変更\"\tC:\\Temp\n\u{000b}")]),
+            r#"{"components":[{"order":1,"name":"topbar","warning":"Hide the taskbar."},{"order":2,"name":"moon-explorer","warning":"\"変更\"\u0009C:\\Temp\u000a\u000b"}]}"#,
         );
         assert_eq!(
             json_with_tools([("wintools", "Selected.", Some(vec!["notepad", "calc"]))]),

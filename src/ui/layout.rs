@@ -15,8 +15,8 @@ pub(crate) fn place(name: &str) -> Option<[f32; 4]> {
         "rust-settings" => (20.0, 20.0, 190.0, 130.0),
         "rust-shortcuts" => (20.0, 164.0, 190.0, 126.0),
         "wintools" => (20.0, 304.0, 190.0, 140.0),
-        "rust-explorer" => (226.0, 20.0, 262.0, 190.0),
-        "moon-explorer" => (226.0, 224.0, 172.0, 112.0),
+        "moon-explorer" => (226.0, 20.0, 262.0, 190.0),
+        "lu-wallpaper" => (226.0, 224.0, 172.0, 112.0),
         "moon-look" => (226.0, 350.0, 172.0, 98.0),
         "rust-search" => (414.0, 224.0, 200.0, 112.0),
         "moon-snip" => (414.0, 350.0, 200.0, 98.0),
@@ -37,10 +37,7 @@ mod tests {
     /// `name: ..` of every entry of the PLUGINS table.
     fn plugin_names() -> Vec<&'static str> {
         let table = include_str!("../main.rs").split_once("const PLUGINS").unwrap().1;
-        let names: Vec<&str> = table.lines().filter_map(|l| l.trim().strip_prefix("name: ")).map(|n| match n.split(',').next().unwrap() {
-            "RUST_EXPLORER" => "rust-explorer",
-            quoted => quoted.trim_matches('"'),
-        }).collect();
+        let names: Vec<&str> = table.lines().filter_map(|l| l.trim().strip_prefix("name: ")).map(|n| n.split(',').next().unwrap().trim_matches('"')).collect();
         assert!(names.contains(&"topbar") && names.len() >= 12, "the PLUGINS table was not read: {names:?}");
         names
     }

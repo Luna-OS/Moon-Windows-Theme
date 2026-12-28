@@ -17,7 +17,7 @@ Nested `AGENTS.md` files are loaded by most tools when you work in that folder; 
 | adding or changing keyboard shortcuts | `docs/agents/shortcuts.md` |
 | shell windows, DWM, undocumented COM, UCPD on Windows 11 24H2+, or disk I/O on HDDs | `docs/agents/windows-internals-and-hdd.md` |
 | `common/` (texts, style, registry, MFT) | `common/AGENTS.md` |
-| `plugins/topbar`, `plugins/rust-explorer`, `plugins/rust-search`, `plugins/rtaskmgr-win32`, `plugins/rust-settings`, `plugins/wintools` | the `AGENTS.md` in that folder |
+| `plugins/topbar`, `plugins/rust-search`, `plugins/rtaskmgr-win32`, `plugins/rust-settings`, `plugins/wintools` | the `AGENTS.md` in that folder |
 | `mods/` | `mods/README.md` |
 
 ## Check every change
@@ -38,7 +38,7 @@ powershell -ExecutionPolicy Bypass -File scripts\shot-window.ps1 rust-settings o
 ## Never without a person asking
 
 These change the live system: `plugin-launcher install | uninstall | update | rollback`, `scripts\update-plugin.ps1`, starting `topbar`
-(hides the taskbar), `rs` (replaces Windows Search) or `rust-explorer --desktop`. Do not bypass UAC.
+(hides the taskbar) or `rs` (replaces Windows Search). Do not bypass UAC.
 
 To see what installing a plugin touches, read the source: `scripts\install-touches.ps1 topbar`, or `plugin-launcher install topbar --dry-run --json`
 for the component list. Before changing system state in `src/install/`, save the old value so that uninstall restores it.

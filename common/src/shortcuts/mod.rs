@@ -256,11 +256,11 @@ mod tests {
         for a in ALL {
             assert_eq!(conflict_for(a, a.default(), &t, false), None, "{}", a.id());
         }
-        // F5 is refresh in three programs, which never run in one window
+        // F5 is refresh in two programs, which never run in one window
         assert_eq!(conflict_for(Action::DiskRefresh, sc(0, 0x74), &t, false), None);
         // Assigning BarTile's global Win+Alt+T to TaskmgrToggle is detected as a conflict
         assert_eq!(conflict_for(Action::TaskmgrToggle, sc(W | A, 0x54), &t, false), Some(Action::BarTile));
-        assert_eq!(conflict_for(Action::ExplorerRename, sc(0, 0x74), &t, false), Some(Action::ExplorerRefresh));
+        assert_eq!(conflict_for(Action::TaskmgrEndTask, sc(0, 0x74), &t, false), Some(Action::TaskmgrRefresh));
     }
 
     #[test]

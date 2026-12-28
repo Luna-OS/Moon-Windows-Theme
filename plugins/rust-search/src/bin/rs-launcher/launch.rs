@@ -40,7 +40,7 @@ pub(crate) unsafe fn open(h: HWND, reveal: bool) {
 }
 
 /// Opens a search result. Without Explorer as the shell its folder verb hung for 30 s and ended in "class not registered"
-/// (#255): folders go to rust-explorer, the rest off the UI thread.
+/// (#255): folders go to Moon Explorer, the rest off the UI thread.
 pub(crate) fn open_path(p: String) {
     std::thread::spawn(move || launch_row(p));
 }
@@ -122,7 +122,7 @@ pub(crate) unsafe fn start_cmd(file: String, args: String, admin: bool, line: Op
     }
     let (file, args) = run::control_applet(file, args);
     let file = run::past_alias(&file);
-    if !admin && let Some(rx) = winrust_common::replacement_file_manager() {
+    if !admin && let Some(rx) = winrust_common::file_manager() {
         use winrust_common::files::{Target, windows_explorer};
         // A bare Explorer command is still available for starting the Windows shell.
         let target = if windows_explorer(&file) && !args.is_empty() { Target::explorer_args(&args) }

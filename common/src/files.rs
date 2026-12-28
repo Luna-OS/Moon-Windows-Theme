@@ -1,4 +1,4 @@
-//! Only the file-system subset of Explorer's commands belongs to the replacement.
+//! Only the file-system subset of Explorer's commands goes to Moon Explorer.
 use std::{fs, path::Path, ptr, time::{Duration, SystemTime}};
 
 #[derive(Debug, PartialEq, Eq)]
@@ -41,7 +41,7 @@ impl Target {
         if new_window {
             args.push("--new-window");
         }
-        crate::launch::executable_args(executable, &args)
+        crate::moon_explorer::open(executable, &args)
     }
 }
 
@@ -123,7 +123,7 @@ pub fn is_device_name(name: &str) -> bool {
 }
 
 /// Registers a file path in Windows' Recent items (`%APPDATA%\Microsoft\Windows\Recent`),
-/// so it shows up immediately under Recents in both File Explorer and `rust-explorer`.
+/// so it shows up immediately under Recents in Windows' file dialogs and Moon Explorer.
 pub fn add_to_recent(path: &Path) {
     use std::os::windows::ffi::OsStrExt;
     #[link(name = "shell32")]

@@ -141,7 +141,7 @@ pub(crate) fn tile_color(name: &str) -> u32 {
         "rust-search" => rgb(142, 124, 255),
         "rtaskmgr-win32" => rgb(142, 227, 192),
         "topbar" => rgb(172, 158, 255),
-        "rust-explorer" | "moon-explorer" => rgb(184, 171, 255),
+        "moon-explorer" | "lu-wallpaper" => rgb(184, 171, 255),
         "moon-snip" => rgb(255, 143, 177),
         "moon-look" => rgb(142, 124, 255),
         "wiztree" => rgb(201, 191, 255),

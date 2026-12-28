@@ -14,7 +14,7 @@ fn plugin_index(name: &str) -> Option<usize> {
 }
 
 fn install_indices<'a>(names: &[&'a str]) -> Result<Vec<usize>, &'a str> {
-    install_order(names, || ready().filter(|&i| selected_by_default(PLUGINS[i].name, false)), plugin_index)
+    install_order(names, ready, plugin_index)
 }
 
 fn unknown_plugin(n: &str) -> String {
@@ -165,9 +165,6 @@ pub(crate) fn cli(args: &[String]) -> i32 {
                         kept_text(PLUGINS[i].name).unwrap_or(PLUGINS[i].warn.get()).to_string()
                     };
                     say(&format!("{}: {}", PLUGINS[i].name, warn));
-                    if let Some(note) = (PLUGINS[i].name == RUST_EXPLORER).then(rx_guests_note).flatten() {
-                        say(&note);
-                    }
                 }
                 return { say(t!("Ничего не изменено. Повторите с --yes, чтобы установить.", "Nothing changed. Repeat with --yes to install.", ar: "لم يتغير شيء. كرر الأمر مع --yes للتثبيت.", ja: "何も変更していません。--yes を付けてやり直してください。", pt: "Nada foi alterado. Repita com --yes para instalar.", zh: "没有任何更改。请加上 --yes 重新执行以安装。", es: "No se cambió nada. Repite con --yes para instalar.", de: "Nichts geändert. Zum Installieren mit --yes wiederholen.", fr: "Aucune modification. Relancez avec --yes pour installer.", tr: "Hiçbirşey değişikliğe uğramadı Lütfen indirmeyi --yes yazarak tekrar deneyin.", tw: "沒有任何變更。請加上 --yes 重新執行以安裝。", uk: "Нічого не змінено. Повторіть із --yes, щоб встановити.", pl: "Nic nie zmieniono. Powtórz z --yes, aby zainstalować.")); 2 };
             }
@@ -223,11 +220,7 @@ pub(crate) fn cli(args: &[String]) -> i32 {
         ["uninstall", n] => match plugin_index(n) {
             None => return { say(&tf!("неизвестный плагин: {n}", "unknown plugin: {n}", ar: "مكوّن إضافي غير معروف: {n}", ja: "不明なプラグイン: {n}", pt: "plugin desconhecido: {n}", zh: "未知插件：{n}", es: "plugin desconocido: {n}", de: "unbekanntes Plugin: {n}", fr: "composant inconnu : {n}", tr: "bilinmeyen plugin(sanırım): {n}", tw: "未知的外掛程式：{n}", uk: "невідомий плагін: {n}", pl: "nieznana wtyczka: {n}")); 2 },
             Some(i) if !(PLUGINS[i].installed)() && !leftovers(n) => return { say(&tf!("{n} не установлен", "{n} is not installed", ar: "{n} غير مثبّت", ja: "{n} はインストールされていません", pt: "{n} não está instalado", zh: "{n} 未安装", es: "{n} no está instalado", de: "{n} ist nicht installiert", fr: "{n} n’est pas installé", tr: "{n} inik değil", tw: "{n} 尚未安裝", uk: "{n} не встановлено", pl: "{n} nie jest zainstalowany")); 0 },
-            Some(i) => match linked(PLUGINS[i].name, false).and_then(|(dep, _)| plugin_index(dep)).filter(|&d| (PLUGINS[d].installed)()) {
-                // the window switches the dependent off first; without its bar the replaced Explorer has no taskbar
-                Some(d) => return { say(&tf!("сначала удалите {}: он не работает без {n}", "uninstall {} first: it needs {n}", ar: "ألغِ تثبيت {} أولًا: فهو يحتاج إلى {n}", tw: "請先解除安裝 {}：它需要 {n}", uk: "спочатку видаліть {}: він не працює без {n}", es: "desinstale {} primero: necesita {n}", de: "Zuerst {} deinstallieren: es benötigt {n}", pl: "najpierw odinstaluj {}: wymaga {n}", PLUGINS[d].name)); 2 },
-                None => uninstall_plugin(i),
-            },
+            Some(i) => uninstall_plugin(i),
         },
         ["autoupdate"] => autoupdate(None),
         ["autoupdate", "apply"] => autoupdate_apply(),

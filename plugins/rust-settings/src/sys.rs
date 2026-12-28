@@ -90,16 +90,17 @@ pub fn subkeys(root: HKEY, key: &str) -> Vec<String> {
     out
 }
 
-/// Single-file wallpaper selection. Keep the system dialog available as a fallback.
+/// Asks for one file with Moon Explorer's window, or Windows' own without it. `filter`: name|patterns pairs, separated by `|`.
 pub fn pick_file(owner: HWND, filter: &str) -> Option<String> {
-    winrust_picker::choose(owner, filter, || native_file(owner, filter).map(Into::into))
-        .map(|p| p.to_string_lossy().into_owned())
-}
-
-fn native_file(owner: HWND, filter: &str) -> Option<String> {
+    use winrust_common::moon_explorer::pick::{self, Picked};
+    match pick::file(owner, filter) {
+        Picked::File(p) => return Some(p.to_string_lossy().into_owned()),
+        Picked::Cancelled => return None,
+        Picked::UseWindows => {}
+    }
     use windows_sys::Win32::UI::Controls::Dialogs::{GetOpenFileNameW, OFN_FILEMUSTEXIST, OFN_NOCHANGEDIR, OFN_PATHMUSTEXIST, OPENFILENAMEW};
     let mut file = [0u16; 1024];
-    let filter: Vec<u16> = format!("{filter}\0\0").encode_utf16().collect();
+    let filter: Vec<u16> = format!("{}\0\0", filter.replace('|', "\0")).encode_utf16().collect();
     let mut ofn: OPENFILENAMEW = unsafe { std::mem::zeroed() };
     ofn.lStructSize = size_of::<OPENFILENAMEW>() as u32;
     ofn.hwndOwner = owner;

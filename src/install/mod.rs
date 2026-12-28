@@ -5,6 +5,7 @@ mod explorer;
 mod journal;
 mod look;
 mod lyrics;
+mod folders;
 mod moon;
 use winrust_common::install::owned;
 mod put;
@@ -20,7 +21,7 @@ mod topbar;
 mod trial;
 mod winreg;
 mod wintools_links;
-pub(crate) use {explorer::*, journal::*, look::*, moon::*, put::*, search::*, session::*, settle::*, shell::*, sid::*, taskmgr::*, tools::*, topbar::*, trial::*, winreg::*};
+pub(crate) use {explorer::*, folders::*, journal::*, look::*, moon::*, put::*, search::*, session::*, settle::*, shell::*, sid::*, taskmgr::*, tools::*, topbar::*, trial::*, winreg::*};
 
 /// True when a registry `add` or `delete` targets an Image File Execution Options (IFEO) key.
 pub(crate) fn is_ifeo_mutation(op: &str, key: &str) -> bool {
@@ -280,7 +281,9 @@ pub(crate) fn rollback_with(settings: Settings, mut on_result: impl FnMut(usize,
     require_admin()?;
     WARN.lock().unwrap().clear();
     init_soft();
-    // reverse install order: rust-explorer (which switched Explorer off) goes before topbar, else the session is left with no panel and no shell
+    // an earlier version's own file manager had switched Explorer off: it goes before topbar, else the session is left with no shell
+    if rx_installed() { soft("rust-explorer", rx_uninstall()); }
+    // reverse install order
     let mut errs = Vec::new();
     for (i, p) in PLUGINS.iter().enumerate().rev() {
         if !((p.installed)() || leftovers(p.name)) { continue; }

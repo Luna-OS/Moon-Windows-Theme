@@ -184,14 +184,14 @@ pub fn write_update_state(checked_secs: u64, latest: Option<&str>, note: &str) -
     write_atomic(&path, &body)
 }
 
-/// Localized display label for a component id (`topbar`, `rust-explorer`, ...).
+/// Localized display label for a component id (`topbar`, `moon-explorer`, ...).
 pub fn component_label(id: &str) -> &'static str {
     match id {
         "topbar" => t!("Панель задач (topbar)", "Taskbar (topbar)", ar: "شريط المهام (topbar)", ja: "タスクバー (topbar)", pt: "Barra de tarefas (topbar)", zh: "任务栏 (topbar)", es: "Barra de tareas (topbar)", de: "Taskleiste (topbar)", fr: "Barre des tâches (topbar)", tr: "Görev çubuğu (topbar)", tw: "工作列 (topbar)", ko: "작업 표시줄 (topbar)", uk: "Панель завдань (topbar)", pl: "Pasek zadań (topbar)"),
-        "rust-explorer" => t!("Замена Проводника", "Explorer replacement", ar: "بديل Explorer", ja: "エクスプローラーの置き換え", pt: "Substituir o Explorer", zh: "替换资源管理器", es: "Reemplazo del Explorador", de: "Explorer-Ersatz", fr: "Remplacement de l’Explorateur", tr: "Explorer değişimi", tw: "檔案總管取代程式", ko: "탐색기 대체", uk: "Заміна Провідника", pl: "Zamiennik Eksploratora"),
         "moon-explorer" => "Moon Explorer",
         "moon-look" => "Moon Look",
         "moon-snip" => "Moon Snip",
+        "lu-wallpaper" => "Lu Wallpaper",
         "rust-search" => t!("Поиск файлов", "File search", ar: "بحث الملفات", ja: "ファイル検索", pt: "Pesquisa de arquivos", zh: "文件搜索", es: "Búsqueda de archivos", de: "Dateisuche", fr: "Recherche de fichiers", tr: "Dosya arama", tw: "檔案搜尋", ko: "파일 검색", uk: "Пошук файлів", pl: "Wyszukiwanie plików"),
         "rtaskmgr-win32" => t!("Диспетчер задач", "Task Manager", ar: "إدارة المهام", ja: "タスク マネージャー", pt: "Gerenciador de Tarefas", zh: "任务管理器", es: "Administrador de tareas", de: "Task-Manager", fr: "Gestionnaire des tâches", tr: "Görev Yöneticisi", tw: "工作管理員", ko: "작업 관리자", uk: "Диспетчер завдань", pl: "Menedżer zadań"),
         "rust-settings" => t!("Параметры", "Settings", ar: "الإعدادات", ja: "設定", pt: "Configurações", zh: "设置", es: "Configuración", de: "Einstellungen", fr: "Paramètres", tr: "Ayarlar", tw: "設定", ko: "설정", uk: "Параметри", pl: "Ustawienia"),
@@ -211,7 +211,6 @@ pub fn component_label(id: &str) -> &'static str {
 pub fn installed_components_in(pf: &Path) -> Vec<(&'static str, &'static str)> {
     let checks: &[(&str, &str)] = &[
         ("topbar", r"topbar\topbar.exe"),
-        ("rust-explorer", r"rust-explorer\rust-explorer.exe"),
         ("rust-search", r"rs-search\rs.exe"),
         ("rtaskmgr-win32", r"rtaskmgr\rtaskmgr-win32.exe"),
         ("rust-settings", r"rust-settings\rust-settings.exe"),

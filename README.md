@@ -5,7 +5,7 @@
 Moon Shell ersetzt Teile der Windows-Oberfläche durch eigene kleine Programme. Es baut auf [WinRust](https://github.com/HuhDept/WinRust) auf und bringt den Moon-Look mit: Sternenhimmel hinter Leiste und Menüs, Mondsichel als Startknopf, eigene Symbole. Ordner öffnen sich in [Moon Explorer](https://github.com/Luna-OS/Moon-Explorer).
 
 > [!WARNING]
-> Moon Shell greift tief ein: Es kann die Windows-Taskleiste ausblenden, die Windows-Suche abschalten und den Explorer als Shell ablösen. Die `.exe` ist nicht signiert, SmartScreen warnt deshalb. Probier es zuerst auf einem Zweitgerät oder in einer VM.
+> Moon Shell greift tief ein: Es kann die Windows-Taskleiste ausblenden und die Windows-Suche abschalten. Die `.exe` ist nicht signiert, SmartScreen warnt deshalb. Probier es zuerst auf einem Zweitgerät oder in einer VM.
 
 ## Installieren
 
@@ -26,7 +26,7 @@ WinRust und Moon Shell benutzen dieselben Ordner und Tastenkürzel. Ist WinRust 
 | **Moon Snap** | Fenster nach oben ziehen und eine Anordnung wählen. Mit gehaltener Umschalttaste ordnen sich die anderen Fenster gleich mit an. Ersetzt die Snap-Leiste von Windows |
 | **Moon Explorer** | Der Dateimanager. Fehlt er, lädt der Installer ihn von GitHub |
 | **Moon Snip** | Screenshots und Aufnahmen mit Win+Umschalt+S und Druck. Fehlt es, lädt der Installer es von GitHub |
-| **Explorer-Ersatz** | Eigener Desktop, der Windows-Explorer läuft nicht mehr als Shell (nicht vorausgewählt) |
+| **Lu Wallpaper** | Live-Hintergründe: Videos, GIFs, Webseiten, Shader. Fehlt es, lädt der Installer es von GitHub |
 | **Suche** | Dateisuche über alle NTFS-Laufwerke mit Alt+Leertaste |
 | **Task-Manager**, **Einstellungen**, **Tastenkürzel** | Eigene Programme statt der von Windows |
 | **Fotoanzeige**, **Datenträgeranalyse**, **Notepad, Rechner & Co.** | Kleine Werkzeuge |
@@ -35,7 +35,11 @@ WinRust und Moon Shell benutzen dieselben Ordner und Tastenkürzel. Ist WinRust 
 
 ### Ordner und Moon Explorer
 
-Alles, was einen Ordner öffnet, landet in Moon Explorer. Ist er nicht installiert, springt der eingebaute Dateimanager ein. Wer immer den eingebauten will, legt in der Registry unter `HKCU\Software\MoonShell` den Text `FileManager` = `builtin` an.
+Alles, was einen Ordner öffnet, landet in [Moon Explorer](https://github.com/Luna-OS/Moon-Explorer), auch Win+E, „Dieser PC“ und der Papierkorb. Wählst du in Moon Shell eine Datei aus, geht ebenfalls das Fenster von Moon Explorer auf. Fehlt er, übernimmt der Windows-Explorer.
+
+### Profilbild
+
+In den Moon-Einstellungen unten links auf den Kreis neben deinem Namen klicken und ein Bild wählen. Es erscheint dort und im Startmenü.
 
 ## Entfernen
 

@@ -1,5 +1,4 @@
-//! The wallpaper as the BMP the rust-explorer desktop paints (%LOCALAPPDATA%\rs-shell\wallpaper.bmp). rs-shell makes it at
-//! sign-in; the desktop makes it again when the wallpaper changes while it runs (#188).
+//! The desktop wallpaper: which picture it is, how it is laid over the screens, and setting it.
 use std::{path::{Path, PathBuf}, ptr, time::SystemTime};
 
 mod screens;
@@ -7,24 +6,6 @@ pub use screens::{clear_screens, screens, set_everywhere, set_screen};
 
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
-}
-
-/// GDI+ decodes any format it knows and saves a BMP (what the desktop paints without explorer's transcoder).
-fn to_bmp(src: &str, dst: &Path) -> bool {
-    use windows_sys::{core::GUID, Win32::Graphics::GdiPlus::*};
-    const BMP: GUID = GUID { data1: 0x557C_F400, data2: 0x1A04, data3: 0x11D3, data4: [0x9A, 0x73, 0x00, 0x00, 0xF8, 0x1E, 0xF3, 0x2E] }; // image/bmp encoder
-    unsafe {
-        let (mut token, mut input): (usize, GdiplusStartupInput) = (0, std::mem::zeroed());
-        input.GdiplusVersion = 1;
-        if GdiplusStartup(&mut token, &input, ptr::null_mut()) != 0 { return false; }
-        let (mut img, mut ok) = (ptr::null_mut(), false);
-        if GdipLoadImageFromFile(wide(src).as_ptr(), &mut img) == 0 {
-            ok = GdipSaveImageToFile(img, wide(&dst.to_string_lossy()).as_ptr(), &BMP, ptr::null()) == 0;
-            GdipDisposeImage(img);
-        }
-        GdiplusShutdown(token);
-        ok && std::fs::metadata(dst).is_ok_and(|m| m.len() > 0)
-    }
 }
 
 fn value() -> Option<String> {
@@ -42,10 +23,6 @@ fn value() -> Option<String> {
 fn source() -> Option<PathBuf> {
     let transcoded = std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join(r"Microsoft\Windows\Themes\TranscodedWallpaper"));
     value().map(PathBuf::from).into_iter().chain(transcoded).find(|p| p.is_file())
-}
-
-fn copy_path() -> Option<PathBuf> {
-    std::env::var_os("LOCALAPPDATA").map(|b| PathBuf::from(b).join("rs-shell").join("wallpaper.bmp"))
 }
 
 fn modified(p: &Path) -> Option<SystemTime> {
@@ -221,42 +198,6 @@ pub fn bitmap(p: &Path) -> isize {
     }
 }
 
-fn needs_convert(changed: bool, dst_exists: bool, dst_mtime: Option<SystemTime>, src_mtime: Option<SystemTime>, recorded_src: Option<&str>, src: &Path) -> bool {
-    changed || !dst_exists || dst_mtime < src_mtime || recorded_src.is_none_or(|r| !r.trim().eq_ignore_ascii_case(&src.to_string_lossy()))
-}
-
-fn replace_file(tmp: &Path, dst: &Path) -> bool {
-    use windows_sys::Win32::Storage::FileSystem::{MOVEFILE_REPLACE_EXISTING, MoveFileExW};
-    let ok = unsafe { MoveFileExW(wide(&tmp.to_string_lossy()).as_ptr(), wide(&dst.to_string_lossy()).as_ptr(), MOVEFILE_REPLACE_EXISTING) != 0 };
-    if !ok { let _ = std::fs::remove_file(tmp); }
-    ok
-}
-
-/// Makes the BMP and returns the file to show. Writes via a temp file and replaces atomically so a concurrent
-/// desktop reload never reads a missing or half-written BMP, and records the source path so switching to an
-/// older image before restart is never skipped (#108, #111, #3771).
-pub fn bmp(changed: bool) -> Option<PathBuf> {
-    static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let (src, dst) = (source()?, copy_path()?);
-    let src_s = src.to_string_lossy();
-    // the system wallpaper may be our own copy (rs-shell sets it): removing it here would delete the source
-    if src_s.eq_ignore_ascii_case(&dst.to_string_lossy()) { return Some(src); }
-    std::fs::create_dir_all(dst.parent()?).ok()?;
-    let stamp = dst.with_extension("src");
-    let recorded = std::fs::read_to_string(&stamp).ok();
-    let is_bmp = src.extension().is_some_and(|e| e.eq_ignore_ascii_case("bmp"));
-    if needs_convert(changed, dst.is_file(), modified(&dst), modified(&src), recorded.as_deref(), &src) {
-        let tmp = dst.with_file_name(format!("wallpaper.{}.{}.tmp", std::process::id(), SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
-        let written = if is_bmp { std::fs::copy(&src, &tmp).is_ok() } else { to_bmp(&src_s, &tmp) };
-        if written && replace_file(&tmp, &dst) {
-            let _ = std::fs::write(&stamp, src_s.as_bytes());
-        } else {
-            let _ = std::fs::remove_file(&tmp);
-        }
-    }
-    if is_bmp { Some(src) } else { dst.is_file().then_some(dst) }
-}
-
 #[cfg(test)]
 mod tests {
     #[test]
@@ -296,37 +237,5 @@ mod tests {
     #[test]
     fn a_missing_picture_is_not_readable() {
         assert!(!super::readable(std::path::Path::new(r"C:\no such picture.png")));
-    }
-
-    #[test]
-    fn converts_a_jpeg_to_bmp() {
-        let src = r"C:\Windows\Web\Wallpaper\Windows\img0.jpg";
-        if !std::path::Path::new(src).is_file() {
-            return;
-        }
-        let dst = std::env::temp_dir().join("moonshell-wallpaper-test.bmp");
-        let _ = std::fs::remove_file(&dst);
-        assert!(super::to_bmp(src, &dst));
-        assert_eq!(&std::fs::read(&dst).unwrap()[..2], b"BM");
-        let _ = std::fs::remove_file(dst);
-    }
-
-    #[test]
-    fn needs_convert_catches_source_change_even_when_new_file_is_older() {
-        use std::{path::Path, time::{Duration, UNIX_EPOCH}};
-        let older = Some(UNIX_EPOCH + Duration::from_secs(100));
-        let newer = Some(UNIX_EPOCH + Duration::from_secs(200));
-        let a = Path::new(r"C:\Walls\a.jpg");
-        let b = Path::new(r"C:\Walls\b.jpg");
-        // Same source and up-to-date mtime: skip conversion.
-        assert!(!super::needs_convert(false, true, newer, older, Some(r"c:\walls\a.jpg"), a));
-        // Explicit change or newer source mtime: must reconvert.
-        assert!(super::needs_convert(true, true, newer, older, Some(r"C:\Walls\a.jpg"), a));
-        assert!(super::needs_convert(false, true, older, newer, Some(r"C:\Walls\a.jpg"), a));
-        // Different source with older mtime: must reconvert instead of keeping stale BMP.
-        assert!(super::needs_convert(false, true, newer, older, Some(r"C:\Walls\a.jpg"), b));
-        // Missing source stamp or missing dst: must convert.
-        assert!(super::needs_convert(false, true, newer, older, None, a));
-        assert!(super::needs_convert(false, false, None, older, Some(r"C:\Walls\a.jpg"), a));
     }
 }

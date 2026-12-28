@@ -9,7 +9,7 @@ fn folder_subkey(sid: &str, verb: &str) -> String {
     format!(r"{sid}\{}", verb.strip_prefix("HKCU\\").expect("per-user folder binding"))
 }
 
-pub(super) fn folder_verb_exists(sid: &str, verb: &str) -> Result<bool, String> {
+fn folder_verb_exists(sid: &str, verb: &str) -> Result<bool, String> {
     use windows_sys::Win32::System::Registry::HKEY_USERS;
     let subkey = folder_subkey(sid, verb);
     let mut handle = null_mut();
@@ -51,7 +51,7 @@ fn folder_string(subkey: &str, name: &str) -> Result<folder_backup::RegistryStri
     String::from_utf16(&data[..count - 1]).map(RegistryString::Text).map_err(|e| format!(r"{key}\{label}: {e}"))
 }
 
-pub(super) fn our_folder_binding(sid: &str, verb: &str) -> Result<bool, String> {
+fn our_folder_binding(sid: &str, verb: &str) -> Result<bool, String> {
     use folder_backup::RegistryString;
     let subkey = format!(r"{}\command", folder_subkey(sid, verb));
     let RegistryString::Text(command) = folder_string(&subkey, "")? else { return Ok(false) };
@@ -78,23 +78,6 @@ fn staged_folder_backup(backup: &Path) -> Result<PathBuf, String> {
     let timestamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
         .map_err(|e| e.to_string())?.as_nanos();
     Ok(backup.with_extension(format!("stage-{}-{timestamp}.reg", std::process::id())))
-}
-
-pub(super) fn export_folder_binding(verb: &str, backup: &Path) -> Result<(), String> {
-    let staging = staged_folder_backup(backup)?;
-    let result = (|| {
-        run("reg", &["export", verb, &staging.display().to_string(), "/y"])?;
-        fs::OpenOptions::new().write(true).open(&staging)
-            .and_then(|file| file.sync_all()).map_err(|e| e.to_string())?;
-        // Publish a complete export and never overwrite the first copy.
-        match fs::hard_link(&staging, backup) {
-            Ok(()) => Ok(()),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
-            Err(e) => Err(e.to_string()),
-        }
-    })();
-    let _ = fs::remove_file(&staging);
-    result.map_err(|e| format!("{}: {e}", backup.display()))
 }
 
 fn restore_folder_binding(sid: &str, verb: &str, backup: &Path) -> Result<(), String> {

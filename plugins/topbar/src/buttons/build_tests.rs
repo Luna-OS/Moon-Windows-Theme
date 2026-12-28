@@ -43,7 +43,7 @@ fn file_manager_never_combine_keeps_one_button_per_window() {
             0, 0, 320, 200, null_mut(), null_mut(), hi, null());
         let (a, b) = (app("Fixture Alpha"), app("Fixture Beta"));
         assert!(!a.is_null() && !b.is_null() && a != b);
-        let target = PathBuf::from(std::env::var_os("APPDATA").unwrap()).join("rust-explorer.exe");
+        let target = PathBuf::from(std::env::var_os("APPDATA").unwrap()).join("moon-explorer.exe");
         assert!(!target.exists());
         let target_s = target.to_string_lossy().to_lowercase();
         for w in [a, b] {
@@ -51,7 +51,7 @@ fn file_manager_never_combine_keeps_one_button_per_window() {
             assert_ne!(GetWindowThreadProcessId(w, &mut pid), 0);
             EXE_CACHE.with_borrow_mut(|c| c.insert(w as usize, (pid, target_s.clone())));
             META.with_borrow_mut(|c| c.insert(w as usize, (pid, now_ms(), String::new(), null_mut())));
-            assert!(file_manager::window(w, &exe_of(w)));
+            assert!(file_manager::window(&exe_of(w)));
         }
         // Directly initialize test-process settings; never read or change the user's settings.
         assert!(crate::options::OPT_VALS.set(std::array::from_fn(|_| AtomicU32::new(0))).is_ok());

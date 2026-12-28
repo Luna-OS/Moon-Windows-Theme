@@ -1,4 +1,4 @@
-//! rust-settings: live wallpapers. With Wallpaper Engine installed, it plays them: every Workshop subscription (scenes, web
+//! rust-settings: live wallpapers. With Lu Wallpaper installed, it shows them (lu.rs). Else, with Wallpaper Engine installed, it plays them: every Workshop subscription (scenes, web
 //! pages and videos; a new one shows up the next time Settings opens) and the user's own videos (Videos\MoonShell Wallpapers)
 //! go to it through its command line (`-control openWallpaper`), and what it shows is read from its config.json. Without
 //! it there are only the user's own videos, played by rs-wallpaper.exe next to this exe.
@@ -7,9 +7,9 @@ use super::*;
 use std::{cell::Cell, io::Read, path::Path, path::PathBuf};
 use winrust_common::live_wallpaper::{Live, displays};
 
-
 mod engine;
 mod grid;
+pub(crate) mod lu;
 use grid::grid;
 pub(crate) use grid::{PER_LINE, tile, toggle_all, trash};
 mod remove;
@@ -25,6 +25,7 @@ const SPEEDS: [u32; 6] = [50, 75, 100, 125, 150, 200];
 /// What Media Foundation plays without extra codecs.
 const EXTS: [&str; 4] = ["mp4", "m4v", "mov", "wmv"];
 pub fn filter() -> String {
+    if lu::lu().is_some() { return lu::filter(); }
     format!("{}\0*.mp4;*.m4v;*.mov;*.wmv", winrust_common::t!("Видео", "Video", ar: "الفيديو", zh: "视频", tw: "影片", ja: "動画", pt: "Vídeo", cs: "Video", es: "Vídeo", de: "Videos", fr: "Vidéos", tr: "Video", ko: "비디오", uk: "Відео", pl: "Wideo"))
 }
 
@@ -36,7 +37,6 @@ pub struct Video {
     pub path: String,
     pub preview: Option<PathBuf>,
 }
-
 
 pub fn is_video(p: &Path) -> bool {
     p.extension().and_then(|e| e.to_str()).is_some_and(|e| EXTS.iter().any(|x| e.eq_ignore_ascii_case(x)))
@@ -130,6 +130,7 @@ fn keep(src: &Path, dir: &Path) -> std::io::Result<PathBuf> {
 
 /// Keeps a copy of the user's video and plays it.
 pub fn add(src: &Path) -> Result<(), String> {
+    if lu::lu().is_some() { return play(Some(&src.to_string_lossy())); }
     if !is_video(src) {
         return Err(t!("Нужно видео: mp4, m4v, mov или wmv", "A video is needed: mp4, m4v, mov or wmv", ar: "يلزم مقطع فيديو: mp4 أو m4v أو mov أو wmv", ja: "動画が必要です: mp4、m4v、mov、wmv", pt: "É preciso um vídeo: mp4, m4v, mov ou wmv", zh: "需要视频文件：mp4、m4v、mov 或 wmv", es: "Se necesita un vídeo: mp4, m4v, mov o wmv", de: "Ein Video wird benötigt: mp4, m4v, mov oder wmv", fr: "Il faut une vidéo : mp4, m4v, mov ou wmv", tr: "Video gerekli: mp4, m4v, mov veya wmv", tw: "需要影片：mp4、m4v、mov 或 wmv", ko: "동영상이 필요합니다: mp4, m4v, mov, wmv", uk: "Потрібне відео: mp4, m4v, mov або wmv", pl: "Wymagany jest plik wideo: mp4, m4v, mov lub wmv").into());
     }
@@ -148,7 +149,6 @@ pub fn thumbnail(path: &Path, size: i32) -> Option<HBITMAP> {
     }
 }
 
-
 /// The key of the `n`th display; None = all of them (0).
 pub fn key(n: usize) -> Option<String> {
     displays().into_iter().nth(n.checked_sub(1)?).map(|d| d.key)
@@ -160,6 +160,7 @@ fn screen() -> Option<String> {
 }
 
 pub fn chosen(live: &Live, path: &str) -> bool {
+    if lu::lu().is_some() { return lu::chosen(path); }
     if let Some(exe) = engine() {
         return engine_shown(&exe, SCREEN.get()).iter().any(|s| same(path, s));
     }
@@ -173,6 +174,7 @@ pub fn picked() -> usize {
 
 /// The still picture standing for the video that plays on the `n`th display (0 = any), for the preview box. None = no video.
 pub fn shown(live: &Live, n: usize) -> Option<(Option<PathBuf>, Option<std::time::SystemTime>)> {
+    if lu::lu().is_some() { return lu::picture(n).map(|p| (p, None)); }
     if let Some(exe) = engine() {
         let file = engine_shown(&exe, n).into_iter().find(|f| !f.is_empty())?;
         return Some((engine_preview(&file), None));
@@ -189,6 +191,10 @@ pub fn shown(live: &Live, n: usize) -> Option<(Option<PathBuf>, Option<std::time
 
 /// Plays `video` on the chosen display (None: stops it), starts the player and keeps it starting at sign-in.
 pub fn play(video: Option<&str>) -> Result<(), String> {
+    if let Some(exe) = lu::lu() {
+        lu::play(&exe, video);
+        return Ok(());
+    }
     if let Some(exe) = engine() {
         engine_play(&exe, video);
         return Ok(());
@@ -272,6 +278,9 @@ pub(super) fn rows() -> Vec<Row> {
         Row::Header(t!("Живые обои", "Live wallpapers", ar: "الخلفيات الحية", ja: "ライブ壁紙", pt: "Planos de fundo animados", zh: "动态壁纸", es: "Fondos animados", de: "Live-Hintergründe", fr: "Fonds animés", tr: "Canlı duvar kâğıtları", tw: "動態桌布", ko: "라이브 배경 화면", uk: "Живі шпалери", pl: "Żywe tapety").into()),
         Row::Item(t!("Добавить видео…", "Add a video…", ar: "إضافة مقطع فيديو…", ja: "動画を追加…", pt: "Adicionar vídeo…", zh: "添加视频…", es: "Añadir un vídeo…", de: "Video hinzufügen …", fr: "Ajouter une vidéo…", tr: "Video ekle…", tw: "新增影片…", ko: "동영상 추가…", uk: "Додати відео…", pl: "Dodaj wideo…").into(), String::new(), Cmd::AddVideo),
     ];
+    if let Some(exe) = lu::lu() {
+        return lu::rows(rows, &exe);
+    }
     if let Some(exe) = engine() {
         return engine_rows(rows, &exe);
     }
@@ -293,7 +302,6 @@ pub(super) fn rows() -> Vec<Row> {
     grid(&mut rows, videos);
     rows
 }
-
 
 #[cfg(test)]
 mod tests {

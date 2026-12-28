@@ -29,9 +29,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATE = os.path.join(ROOT, "tools", "upstream.json")
 REPO = "Luna-OS/Moon-Windows-Theme"
 
-# Upstream's own project files (CI, site, translated READMEs, rules for contributors), and the files that are ours to write.
+# Upstream's own project files (CI, site, translated READMEs, rules for contributors), the files that are ours to write,
+# and the file manager Moon Explorer took the place of.
 NOT_TAKEN = re.compile(
-    r"^(\.github/|\.claude/|bucket/|docs/screenshots/|README[\w.-]*\.md$|ROADMAP[\w.-]*\.md$|ANTHROPIC-[\w-]*\.md$|CODE_SIGNING\.md$"
+    r"^(plugins/(rust-explorer|rs-shell)/|\.github/|\.claude/|bucket/|docs/screenshots/|README[\w.-]*\.md$|ROADMAP[\w.-]*\.md$|ANTHROPIC-[\w-]*\.md$|CODE_SIGNING\.md$"
     r"|CONTRIBUTING\.md$|SECURITY\.md$|docs/dev-channel-owner-setup\.md$|\.gitignore$|\.gitattributes$|update-key\.pub$"
     r"|dev-update-key\.pub$|app\.ico$|assets/logo\.svg$|scripts/(publish|release|sign-mods)\.ps1$)"
 )

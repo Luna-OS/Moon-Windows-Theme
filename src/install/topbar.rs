@@ -188,6 +188,7 @@ fn unblock_start() {
 }
 
 pub(crate) fn bar_uninstall() -> Result<(), String> {
+    if rx_installed() { soft("rust-explorer", rx_uninstall()); }
     let journal = topbar_journal().ok();
     if let Some(ref j) = journal {
         soft("feeds-policy", j.give_back());
@@ -227,9 +228,7 @@ pub(crate) fn bar_uninstall() -> Result<(), String> {
     }
     let exe = bar_dir().join("topbar.exe"); // a killed bar cannot restore the taskbar itself
     let r = if exe.is_file() { run(exe.to_str().unwrap(), &["--restore"]) } else { Ok(()) };
-    if !rx_dir().join("rust-explorer.exe").is_file() {
-        winrust_common::settings::ensure_explorer_shell(); // with rust-explorer still there, rs-shell keeps the session
-    }
+    winrust_common::settings::ensure_explorer_shell();
     let r = r.and_then(|()| tool_remove("topbar")); // a failed restore keeps the exe, so the uninstall can be repeated
     if let Some(ref j) = journal {
         j.finish_if(r.is_ok() && !bar_dir().join("topbar.exe").is_file());

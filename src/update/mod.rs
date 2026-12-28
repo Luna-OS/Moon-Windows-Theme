@@ -6,7 +6,7 @@
 //! Only files that are already in Program Files get replaced.
 //!
 //! A running exe cannot be overwritten but can be renamed: the old one becomes `<name>.exe.old` (deleted on the next run)
-//! and the new one is used from the program's next start (sign-in, reboot, or when rs-shell restarts it).
+//! and the new one is used from the program's next start (sign-in or reboot).
 use crate::*;
 mod engine;
 mod manifest;

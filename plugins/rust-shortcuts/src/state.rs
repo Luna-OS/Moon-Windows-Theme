@@ -301,7 +301,7 @@ mod tests {
 
     #[test]
     fn cli_arg_parses_tool_and_all() {
-        assert_eq!(parse_cli_arg("rust-explorer"), (Some(Tool::Explorer), false));
+        assert_eq!(parse_cli_arg("photoview"), (Some(Tool::PhotoView), false));
         assert_eq!(parse_cli_arg("--all"), (None, true));
         assert_eq!(parse_cli_arg(""), (None, false));
     }

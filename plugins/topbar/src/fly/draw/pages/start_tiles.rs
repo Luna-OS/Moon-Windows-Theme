@@ -179,6 +179,10 @@ pub(super) unsafe fn draw_start_footer(dc: HDC, w: i32, h: i32, f_glyph: HFONT, 
     let hint = power_hint(over, CONFIRM.get(), &note, || std::env::var("USERNAME").unwrap_or_default());
     let (room, ink) = if asks_power() { (274, pal().text) } else { (16 + 44 * n + 8, pal().dim) }; // what the buttons take
     let mut label = r(24, h - 52, w - room, h - 12);
+    let named = !asks_power() && note.is_empty() && !matches!(over, Some(Act::Power(_)));
+    if named && crate::mac::draw_avatar(dc, label.left as f32, (label.top + sc(6)) as f32, sc(28) as f32) {
+        label.left += sc(38);
+    }
     if !asks_power() && i18n::style::atmos::current().is_some() && i18n::style::atmos::config().scenery {
         // The illustration uses only spare room in the footer. A long user
         // name, power hint or translated message has priority over the art.

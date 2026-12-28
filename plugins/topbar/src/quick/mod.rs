@@ -31,6 +31,7 @@ pub(crate) fn toggle_windows_theme() -> bool {
 mod radios;
 mod system;
 mod night_light;
+pub(crate) mod night_schedule;
 mod media;
 mod vpn;
 mod hdr;

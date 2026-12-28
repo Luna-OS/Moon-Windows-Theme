@@ -1,5 +1,7 @@
 # Windows internals and HDD I/O
 
+> The parts about `rust-explorer` and `rs-shell` describe programs Moon Shell no longer ships (Moon Explorer took their place).
+
 Reference for work on the shell plugins (`topbar`, `rust-explorer`, `rs-shell`, `rs-wallpaper`, `ReShell`) and on code that reads
 disks (`common::mft`, `rust-search`, `wiztree`, `rs-du`, `rtaskmgr-win32`). Paths and line numbers are from `main` when this file
 was written; check them before you rely on them. Items marked *undocumented* come from reverse engineering by other projects and

@@ -296,7 +296,7 @@ mod tests {
 
         // Rebinding another tool to PgDn / PgUp / 0 does not disable PhotoView's keys
         let mut other = t;
-        other[Action::ExplorerRefresh as usize] = Shortcut::new(0, VK_NEXT as u32);
+        other[Action::TaskmgrRefresh as usize] = Shortcut::new(0, VK_NEXT as u32);
         other[Action::DiskRefresh as usize] = Shortcut::new(0, VK_PRIOR as u32);
         other[Action::TaskmgrRefresh as usize] = Shortcut::new(0, b'0' as u32);
         assert_eq!(photo_key_action(&other, VK_NEXT as u32, 0), Some(KeyAction::Next));

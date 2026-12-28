@@ -7,13 +7,12 @@ use std::path::PathBuf;
 pub enum Tool {
     Search,
     Topbar,
-    Explorer,
     TaskMgr,
     PhotoView,
     WizTree,
 }
 
-pub const TOOLS: [Tool; 6] = [Tool::Search, Tool::Topbar, Tool::Explorer, Tool::TaskMgr, Tool::PhotoView, Tool::WizTree];
+pub const TOOLS: [Tool; 5] = [Tool::Search, Tool::Topbar, Tool::TaskMgr, Tool::PhotoView, Tool::WizTree];
 
 pub(crate) fn program_file(rel: &str) -> PathBuf {
     PathBuf::from(crate::launch::program_files_dir()).join(rel)
@@ -32,7 +31,6 @@ impl Tool {
         match self {
             Tool::Search => "rust-search",
             Tool::Topbar => "topbar",
-            Tool::Explorer => "rust-explorer",
             Tool::TaskMgr => "rtaskmgr-win32",
             Tool::PhotoView => "photoview",
             Tool::WizTree => "wiztree",
@@ -45,7 +43,6 @@ impl Tool {
         match self {
             Tool::Search => t!("Поиск (rust-search)", "Search (rust-search)", ar: "البحث (rust-search)", ja: "検索 (rust-search)", pt: "Pesquisa (rust-search)", zh: "文件搜索 (rust-search)", es: "Búsqueda (rust-search)", tw: "檔案搜尋 (rust-search)", uk: "Пошук (rust-search)", fr: "Recherche (rust-search)", de: "Suche (rust-search)", tr: "Arama (rust-search)", pl: "Wyszukiwanie (rust-search)"),
             Tool::Topbar => t!("Панель и рабочий стол (topbar)", "Bar and desktop (topbar)", ar: "الشريط وسطح المكتب (topbar)", ja: "バーとデスクトップ (topbar)", pt: "Barra e área de trabalho (topbar)", zh: "任务栏与桌面 (topbar)", es: "Barra y escritorio (topbar)", tw: "工作列與桌面 (topbar)", uk: "Панель і робочий стіл (topbar)", fr: "Barre et bureau (topbar)", de: "Leiste und Desktop (topbar)", tr: "Çubuk ve masaüstü (topbar)", pl: "Pasek i pulpit (topbar)"),
-            Tool::Explorer => t!("Файловый менеджер (rust-explorer)", "File manager (rust-explorer)", ar: "مدير الملفات (rust-explorer)", ja: "ファイルマネージャー (rust-explorer)", pt: "Gerenciador de arquivos (rust-explorer)", zh: "文件管理器 (rust-explorer)", es: "Administrador de archivos (rust-explorer)", tw: "檔案管理員 (rust-explorer)", uk: "Файловий менеджер (rust-explorer)", fr: "Gestionnaire de fichiers (rust-explorer)", de: "Dateimanager (rust-explorer)", tr: "Dosya yöneticisi (rust-explorer)", pl: "Menedżer plików (rust-explorer)"),
             Tool::TaskMgr => t!("Диспетчер задач (rtaskmgr)", "Task manager (rtaskmgr)", ar: "إدارة المهام (rtaskmgr)", ja: "タスクマネージャー (rtaskmgr)", pt: "Gerenciador de tarefas (rtaskmgr)", zh: "任务管理器 (rtaskmgr)", es: "Administrador de tareas (rtaskmgr)", tw: "工作管理員 (rtaskmgr)", uk: "Диспетчер завдань (rtaskmgr)", fr: "Gestionnaire des tâches (rtaskmgr)", de: "Task-Manager (rtaskmgr)", tr: "Görev yöneticisi (rtaskmgr)", pl: "Menedżer zadań (rtaskmgr)"),
             Tool::PhotoView => t!("Просмотр фото (photoview)", "Photo viewer (photoview)", ar: "عارض الصور (photoview)", ja: "フォトビューアー (photoview)", pt: "Visualizador de fotos (photoview)", zh: "图片查看器 (photoview)", es: "Visor de fotos (photoview)", tw: "相片檢視器 (photoview)", uk: "Перегляд фото (photoview)", fr: "Visionneuse de photos (photoview)", de: "Fotoanzeige (photoview)", tr: "Fotoğraf görüntüleyici (photoview)", pl: "Przeglądarka zdjęć (photoview)"),
             Tool::WizTree => t!("Анализ диска (wiztree)", "Disk analysis (wiztree)", ar: "تحليل القرص (wiztree)", ja: "ディスク分析 (wiztree)", pt: "Análise de disco (wiztree)", zh: "磁盘分析 (wiztree)", es: "Análisis de disco (wiztree)", tw: "磁碟分析 (wiztree)", uk: "Аналіз диска (wiztree)", fr: "Analyse du disque (wiztree)", de: "Datenträgeranalyse (wiztree)", tr: "Disk analizi (wiztree)", pl: "Analiza dysku (wiztree)"),
@@ -55,7 +52,6 @@ impl Tool {
         match self {
             Tool::Search => "\u{E721}",
             Tool::Topbar => "\u{E700}",
-            Tool::Explorer => "\u{E8B7}",
             Tool::TaskMgr => "\u{E9D9}",
             Tool::PhotoView => "\u{E91B}",
             Tool::WizTree => "\u{EDA2}",
@@ -67,7 +63,6 @@ impl Tool {
         match self {
             Tool::Search => c(10, 132, 255),
             Tool::Topbar => c(94, 92, 230),
-            Tool::Explorer => c(255, 159, 10),
             Tool::TaskMgr => c(48, 209, 88),
             Tool::PhotoView => c(255, 55, 95),
             Tool::WizTree => c(191, 90, 242),
@@ -77,7 +72,6 @@ impl Tool {
         match self {
             Tool::Search => pf(r"rs-search\rs.exe") || pf(r"rs-search\rs-launcher.exe"),
             Tool::Topbar => pf(r"topbar\topbar.exe") || user_bin("topbar.exe") || !crate::proc::pids("topbar.exe").is_empty(),
-            Tool::Explorer => pf(r"rust-explorer\rust-explorer.exe") || user_bin("rust-explorer.exe"),
             Tool::TaskMgr => pf(r"rtaskmgr\rtaskmgr-win32.exe"),
             Tool::PhotoView => pf(r"photoview\photoview.exe"),
             Tool::WizTree => {
@@ -160,28 +154,6 @@ actions! {
     TilerPromote, "tiler.promote", Topbar, true, (W | A, 0x0D), ("Тайлер: сделать главным", "Tiler: make it the main window", "タイラー：メインにする", "Mosaico: tornar principal", "自动平铺：设为主窗口", "自動並排：設為主視窗", "Тайлер: зробити головним", "Mosaico: hacer principal", "Mosaïque : définir comme principale", "Kacheln: zum Hauptfenster machen", "Döşeme: ana pencere yap", "التبليط: جعلها النافذة الرئيسية", "Kafelki: ustaw jako okno główne");
     TilerWider, "tiler.wider", Topbar, true, (W | A, 0xDD), ("Тайлер: главное окно шире", "Tiler: larger main window", "タイラー：メインを広げる", "Mosaico: aumentar a principal", "自动平铺：扩大主窗口", "自動並排：放大主視窗", "Тайлер: ширше головне вікно", "Mosaico: agrandar la principal", "Mosaïque : agrandir la principale", "Kacheln: Hauptfenster größer", "Döşeme: ana pencereyi büyüt", "التبليط: تكبير النافذة الرئيسية", "Kafelki: większe okno główne");
     TilerNarrower, "tiler.narrower", Topbar, true, (W | A, 0xDB), ("Тайлер: главное окно уже", "Tiler: smaller main window", "タイラー：メインを狭める", "Mosaico: reduzir a principal", "自动平铺：缩小主窗口", "自動並排：縮小主視窗", "Тайлер: вужче головне вікно", "Mosaico: reducir la principal", "Mosaïque : réduire la principale", "Kacheln: Hauptfenster kleiner", "Döşeme: ana pencereyi küçült", "التبليط: تصغير النافذة الرئيسية", "Kafelki: mniejsze okno główne");
-    ExplorerNewTab, "explorer.new_tab", Explorer, false, (C, 0x54), ("Новая вкладка", "New tab", "新しいタブ", "Nova aba", "新建标签页", "新增分頁", "Нова вкладка", "Nueva pestaña", "Nouvel onglet", "Neuer Tab", "Yeni sekme", "علامة تبويب جديدة", "Nowa karta");
-    ExplorerCloseTab, "explorer.close_tab", Explorer, false, (C, 0x57), ("Закрыть вкладку", "Close tab", "タブを閉じる", "Fechar aba", "关闭标签页", "關閉分頁", "Закрити вкладку", "Cerrar pestaña", "Fermer l’onglet", "Tab schließen", "Sekmeyi kapat", "إغلاق علامة التبويب", "Zamknij kartę");
-    ExplorerReopenTab, "explorer.reopen_tab", Explorer, false, (C | S, 0x54), ("Открыть закрытую вкладку", "Reopen closed tab", "閉じたタブを開く", "Reabrir aba fechada", "重新打开关闭的标签页", "重新開啟關閉的分頁", "Відкрити закриту вкладку", "Reabrir pestaña cerrada", "Rouvrir l’onglet fermé", "Geschlossenen Tab wieder öffnen", "Kapatılan sekmeyi yeniden aç", "إعادة فتح علامة التبويب المغلقة", "Otwórz ponownie zamkniętą kartę");
-    ExplorerNextTab, "explorer.next_tab", Explorer, false, (C, 0x09), ("Следующая вкладка", "Next tab", "次のタブ", "Próxima aba", "下一个标签页", "下一個分頁", "Наступна вкладка", "Pestaña siguiente", "Onglet suivant", "Nächster Tab", "Sonraki sekme", "علامة التبويب التالية", "Następna karta");
-    ExplorerNewFolder, "explorer.new_folder", Explorer, false, (C | S, 0x4E), ("Новая папка", "New folder", "新しいフォルダー", "Nova pasta", "新建文件夹", "新增資料夾", "Нова тека", "Nueva carpeta", "Nouveau dossier", "Neuer Ordner", "Yeni klasör", "مجلد جديد", "Nowy folder");
-    ExplorerSearch, "explorer.search", Explorer, false, (C, 0x46), ("Поиск в папке", "Search", "検索", "Pesquisar", "搜索", "搜尋", "Пошук у теці", "Buscar", "Rechercher", "Suchen", "Ara", "البحث", "Szukaj");
-    ExplorerAddress, "explorer.address", Explorer, false, (C, 0x4C), ("Адресная строка", "Address bar", "アドレスバー", "Barra de endereços", "地址栏", "位址列", "Адресний рядок", "Barra de direcciones", "Barre d’adresse", "Adressleiste", "Adres çubuğu", "شريط العناوين", "Pasek adresu");
-    ExplorerToggleHidden, "explorer.toggle_hidden", Explorer, false, (C, 0x48), ("Скрытые файлы", "Hidden files", "隠しファイル", "Arquivos ocultos", "显示/隐藏隐藏文件", "顯示/隱藏隱藏檔案", "Приховані файли", "Archivos ocultos", "Fichiers masqués", "Ausgeblendete Dateien", "Gizli dosyalar", "الملفات المخفية", "Ukryte pliki");
-    ExplorerToggleView, "explorer.toggle_view", Explorer, false, (C, 0x4D), ("Список / эскизы", "List / thumbnails", "一覧 / サムネイル", "Lista / miniaturas", "列表/缩略图视图", "清單 / 縮圖", "Список / ескізи", "Lista / miniaturas", "Liste / miniatures", "Liste / Miniaturansichten", "Liste / küçük resimler", "قائمة / صور مصغرة", "Lista / miniatury");
-    ExplorerRename, "explorer.rename", Explorer, false, (0, 0x71), ("Переименовать", "Rename", "名前の変更", "Renomear", "重命名", "重新命名", "Перейменувати", "Renombrar", "Renommer", "Umbenennen", "Yeniden adlandır", "إعادة تسمية", "Zmień nazwę");
-    ExplorerDelete, "explorer.delete", Explorer, false, (0, 0x2E), ("Удалить", "Delete", "削除", "Excluir", "删除", "刪除", "Видалити", "Eliminar", "Supprimer", "Löschen", "Sil", "حذف", "Usuń");
-    ExplorerUndo, "explorer.undo", Explorer, false, (C, 0x5A), ("Отменить действие", "Undo", "元に戻す", "Desfazer", "撤销", "復原", "Скасувати дію", "Deshacer", "Annuler", "Rückgängig", "Geri al", "تراجع", "Cofnij");
-    ExplorerRedo, "explorer.redo", Explorer, false, (C, 0x59), ("Повторить действие", "Redo", "やり直す", "Refazer", "重做", "重做", "Повторити дію", "Rehacer", "Rétablir", "Wiederholen", "Yinele", "إعادة", "Ponów");
-    ExplorerCopyPath, "explorer.copy_path", Explorer, false, (C | S, 0x43), ("Копировать путь", "Copy path", "パスをコピー", "Copiar caminho", "复制路径", "複製路徑", "Копіювати шлях", "Copiar ruta", "Copier le chemin", "Pfad kopieren", "Yolu kopyala", "نسخ المسار", "Kopiuj ścieżkę");
-    ExplorerPasteShortcut, "explorer.paste_shortcut", Explorer, false, (C | S, 0x56), ("Вставить ярлык", "Paste shortcut", "ショートカットの貼り付け", "Colar atalho", "粘贴快捷方式", "貼上捷徑", "Вставити ярлик", "Pegar acceso directo", "Coller le raccourci", "Verknüpfung einfügen", "Kısayol yapıştır", "لصق الاختصار", "Wklej skrót");
-    ExplorerRefresh, "explorer.refresh", Explorer, false, (0, 0x74), ("Обновить", "Refresh", "更新", "Atualizar", "刷新", "重新整理", "Оновити", "Actualizar", "Actualiser", "Aktualisieren", "Yenile", "التحديث", "Odśwież");
-    ExplorerQuickLook, "explorer.quick_look", Explorer, false, (0, 0x20), ("Быстрый просмотр", "Quick look", "クイックルック", "Visualização rápida", "快速预览", "快速預覽", "Швидкий перегляд", "Vista rápida", "Aperçu rapide", "Schnellansicht", "Hızlı bakış", "معاينة سريعة", "Szybki podgląd");
-    ExplorerParent, "explorer.parent", Explorer, false, (0, 0x08), ("На уровень вверх", "Up one folder", "上のフォルダーへ", "Subir uma pasta", "返回上级文件夹", "移至上一層資料夾", "На рівень угору", "Subir una carpeta", "Dossier parent", "Übergeordneter Ordner", "Üst klasör", "الصعود مجلدًا واحدًا", "Folder wyżej");
-    ExplorerBack, "explorer.back", Explorer, false, (A, 0x25), ("Назад", "Back", "戻る", "Voltar", "后退", "上一頁", "Назад", "Atrás", "Précédent", "Zurück", "Geri", "رجوع", "Wstecz");
-    ExplorerForward, "explorer.forward", Explorer, false, (A, 0x27), ("Вперёд", "Forward", "進む", "Avançar", "前进", "下一頁", "Уперед", "Adelante", "Suivant", "Vorwärts", "İleri", "إلى الأمام", "Dalej");
-    ExplorerProperties, "explorer.properties", Explorer, false, (A, 0x0D), ("Свойства", "Properties", "プロパティ", "Propriedades", "属性", "內容", "Властивості", "Propiedades", "Propriétés", "Eigenschaften", "Özellikler", "خصائص", "Właściwości");
-    ExplorerFullscreen, "explorer.fullscreen", Explorer, false, (0, 0x7A), ("Во весь экран", "Fullscreen", "全画面表示", "Tela cheia", "全屏", "全螢幕", "На весь екран", "Pantalla completa", "Plein écran", "Vollbild", "Tam ekran", "ملء الشاشة", "Pełny ekran");
     TaskmgrToggle, "taskmgr.toggle", TaskMgr, true, (C | A, 0x54), ("Показать диспетчер задач", "Show the task manager", "タスクマネージャーを表示", "Mostrar gerenciador de tarefas", "唤起任务管理器", "顯示工作管理員", "Показати диспетчер завдань", "Mostrar el administrador de tareas", "Afficher le gestionnaire des tâches", "Task-Manager anzeigen", "Görev yöneticisini göster", "إظهار إدارة المهام", "Pokaż menedżera zadań");
     TaskmgrSearch, "taskmgr.search", TaskMgr, false, (C, 0x46), ("Поиск процесса", "Search", "プロセス検索", "Pesquisar processo", "搜索进程", "搜尋處理程序", "Пошук процесу", "Buscar proceso", "Rechercher", "Suchen", "Ara", "البحث", "Szukaj");
     TaskmgrEndTask, "taskmgr.end_task", TaskMgr, false, (0, 0x2E), ("Снять задачу", "End task", "タスクの終了", "Finalizar tarefa", "结束任务", "結束工作", "Зняти завдання", "Finalizar tarea", "Fin de tâche", "Task beenden", "Görevi sonlandır", "إنهاء المهمة", "Zakończ zadanie");

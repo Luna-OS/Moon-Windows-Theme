@@ -11,10 +11,6 @@ fn reg_err(op: &str, key: &str, name: &str, rc: u32) -> String {
     e
 }
 
-pub(crate) fn reg_create_key(key: &str) -> Result<(), String> {
-    i18n::reg::create_key(key).map_err(|rc| reg_err("add", key, "", rc))
-}
-
 pub(crate) fn reg_add_str(key: &str, name: &str, data: &str) -> Result<(), String> {
     i18n::reg::set_str_err(key, name, data, false).map_err(|rc| reg_err("add", key, name, rc))
 }

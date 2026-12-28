@@ -1,11 +1,5 @@
 //! Default component selection for the installer window and `install all`.
 
-pub(crate) const RUST_EXPLORER: &str = "rust-explorer";
-
-pub(crate) fn selected_by_default(name: &str, installed: bool) -> bool {
-    name != RUST_EXPLORER || installed
-}
-
 /// Resolve explicit names and "all" in installer table order, regardless of the argument order.
 pub(crate) fn install_order<'a, I: Iterator<Item = usize>>(
     names: &[&'a str],
@@ -26,33 +20,11 @@ pub(crate) fn install_order<'a, I: Iterator<Item = usize>>(
 }
 
 /// What the window's button does with the switches: (to remove, to install). A switch says "I want this installed", so
-/// only the difference is touched. `rows` is in install order; removal runs backwards (rust-explorer before topbar).
+/// only the difference is touched. `rows` is in install order; removal runs backwards.
 pub(crate) fn plan(rows: &[usize], installed: impl Fn(usize) -> bool, wanted: impl Fn(usize) -> bool) -> (Vec<usize>, Vec<usize>) {
     let remove = rows.iter().rev().copied().filter(|&i| installed(i) && !wanted(i)).collect();
     let install = rows.iter().copied().filter(|&i| !installed(i) && wanted(i)).collect();
     (remove, install)
-}
-
-/// A switch that drags another along: rust-explorer needs topbar (on pulls topbar on, topbar off pulls rust-explorer off).
-pub(crate) fn linked(name: &str, on: bool) -> Option<(&'static str, bool)> {
-    match (name, on) {
-        (RUST_EXPLORER, true) => Some(("topbar", true)),
-        ("topbar", false) => Some((RUST_EXPLORER, false)),
-        _ => None,
-    }
-}
-
-/// What the last linked click changed besides itself: (clicked, dragged along, its switch before).
-pub(crate) type Dragged = Option<(usize, usize, bool)>;
-
-/// The other switch to set after `i` was clicked, and what to remember. A second click on `i` puts back what the first
-/// one dragged along: without it, topbar off and on again left the Explorer replacement marked for removal.
-pub(crate) fn drag(memory: Dragged, i: usize, link: Option<(usize, bool)>, ticked: impl Fn(usize) -> bool) -> (Option<(usize, bool)>, Dragged) {
-    match (memory, link) {
-        (Some((by, other, was)), _) if by == i => (Some((other, was)), None),
-        (_, Some((o, v))) if ticked(o) != v => (Some((o, v)), Some((i, o, ticked(o)))),
-        (m, _) => (None, m.filter(|&(_, other, _)| other != i)), // the user decided about the dragged one
-    }
 }
 
 /// Which installed plugins `update all` refreshes: non-cleanup components only (debloat/purge would re-apply).
@@ -85,7 +57,7 @@ pub(crate) fn replaces_nothing(name: &str) -> bool {
 
 /// The parts that make Moon Shell what it is. What they change in Windows comes back on uninstall, and the window asks first.
 fn core(name: &str) -> bool {
-    matches!(name, "topbar" | "moon-look" | "moon-explorer" | "moon-snip" | "rust-search" | "rtaskmgr-win32" | "rust-shortcuts")
+    matches!(name, "topbar" | "moon-look" | "moon-explorer" | "moon-snip" | "lu-wallpaper" | "rust-search" | "rtaskmgr-win32" | "rust-shortcuts")
 }
 
 /// What the window has picked when it opens: what is installed, and on a system without MoonShell its core and the tools that
@@ -100,10 +72,10 @@ mod tests {
 
     #[test]
     fn install_order_expands_defaults_and_deduplicates_in_table_order() {
-        let plugins = ["rust-search", "topbar", RUST_EXPLORER, "purge"];
+        let plugins = ["rust-search", "topbar", "wiztree", "purge"];
         let defaults = || [0, 1].into_iter();
         let find = |name: &str| plugins.iter().position(|&plugin| plugin == name);
-        assert_eq!(install_order(&[RUST_EXPLORER, "all", "topbar"], defaults, find), Ok(vec![0, 1, 2]));
+        assert_eq!(install_order(&["wiztree", "all", "topbar"], defaults, find), Ok(vec![0, 1, 2]));
         assert_eq!(install_order(&["purge", "unknown"], defaults, find), Err("unknown"));
     }
 
@@ -118,44 +90,12 @@ mod tests {
     }
 
     #[test]
-    fn explorer_and_topbar_go_together() {
-        assert_eq!(linked(RUST_EXPLORER, true), Some(("topbar", true)));
-        assert_eq!(linked("topbar", false), Some((RUST_EXPLORER, false)));
-        assert_eq!(linked("topbar", true), None);
-    }
-
-    #[test]
-    fn a_second_click_puts_the_dragged_switch_back() {
-        // 0 = topbar, 1 = explorer, both on: topbar off drags explorer off, topbar on brings it back
-        let (set, memory) = drag(None, 0, Some((1, false)), |_| true);
-        assert_eq!((set, memory), (Some((1, false)), Some((0, 1, true))));
-        assert_eq!(drag(memory, 0, None, |_| false), (Some((1, true)), None));
-        // an unrelated click keeps the memory, a click on the dragged one drops it
-        assert_eq!(drag(memory, 5, None, |_| false), (None, memory));
-        assert_eq!(drag(memory, 1, Some((0, true)), |_| false), (Some((0, true)), Some((1, 0, false))));
-        // nothing was dragged: nothing to put back
-        assert_eq!(drag(None, 0, Some((1, false)), |_| false), (None, None));
-    }
-
-    #[test]
-    fn fresh_install_does_not_replace_explorer_by_default() {
-        assert!(!selected_by_default(RUST_EXPLORER, false));
-        assert!(selected_by_default("topbar", false));
-        assert!(selected_by_default("rust-search", false));
-    }
-
-    #[test]
-    fn existing_rust_explorer_is_selected_for_gui_updates() {
-        assert!(selected_by_default(RUST_EXPLORER, true));
-    }
-
-    #[test]
     fn window_starts_as_the_system_is_and_a_fresh_one_with_the_core() {
-        for name in [RUST_EXPLORER, "wintools", "debloat", "purge", "future-plugin"] {
+        for name in ["wintools", "debloat", "purge", "future-plugin"] {
             assert!(!preselected(name, false, true), "{name}");
             assert!(preselected(name, true, false), "{name}");
         }
-        for name in ["wiztree", "photoview", "rust-settings", "topbar", "moon-look", "moon-explorer", "rust-search", "rtaskmgr-win32"] {
+        for name in ["wiztree", "photoview", "rust-settings", "topbar", "moon-look", "moon-explorer", "lu-wallpaper", "rust-search", "rtaskmgr-win32"] {
             assert!(preselected(name, false, true), "{name}");
             assert!(!preselected(name, false, false), "{name}"); // removed on purpose earlier: not picked again
         }

@@ -1,7 +1,7 @@
 use super::*;
 
 pub(crate) fn refresh_buttons() {
-    if file_manager::replacement() != i18n::replacement_file_manager() {
+    if file_manager::replacement() != i18n::file_manager() {
         unsafe { load_pins(); }
     }
     let mut wins: Vec<HWND> = Vec::new();
@@ -97,7 +97,7 @@ pub(super) fn build_buttons(wins: Vec<HWND>) -> Vec<Btn> {
     let has_doc_pins = PINS.with_borrow(|p| p.iter().any(|p| !p.file_manager && pinmatch::pin_document(&p.target, &p.args).is_some()));
     for w in ordered {
         let exe = unsafe { exe_of(w) };
-        if active && unsafe { file_manager::window(w, &exe) } {
+        if active && file_manager::window(&exe) {
             if let Some(i) = manager {
                 if split && !btns[1 + i].wins.is_empty() {
                     split_pin_button(&mut btns, &mut anchors, i, w);
@@ -149,7 +149,7 @@ pub(super) fn build_buttons(wins: Vec<HWND>) -> Vec<Btn> {
                 // the window's own AppUserModelID, which is part of the key: a web app installed from Brave runs as brave.exe too (#118, #117)
                 let exe = unsafe { exe_of(w) };
                 let meta = unsafe { win_meta(w) };
-                let key = if active && unsafe { file_manager::window(w, &exe) } { Some(file_manager::UNPINNED.to_string()) }
+                let key = if active && file_manager::window(&exe) { Some(file_manager::UNPINNED.to_string()) }
                     else { group_key(&exe, &meta.0) };
                 let same = key.as_ref().and_then(|key| keys.iter().position(|k| k == key));
                 match same {

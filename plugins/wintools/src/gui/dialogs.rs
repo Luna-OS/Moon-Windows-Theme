@@ -58,7 +58,12 @@ fn file_dialog(owner: HWND, save: bool, initial: &str, filter: &str) -> Option<s
 }
 
 pub fn open_file(owner: HWND, filter: &str) -> Option<std::path::PathBuf> {
-    winrust_picker::choose(owner, filter, || file_dialog(owner, false, "", filter))
+    use winrust_common::moon_explorer::pick::{self, Picked};
+    match pick::file(owner, filter) {
+        Picked::File(p) => Some(p),
+        Picked::Cancelled => None,
+        Picked::UseWindows => file_dialog(owner, false, "", filter),
+    }
 }
 
 pub fn save_file(owner: HWND, initial: &str, filter: &str) -> Option<std::path::PathBuf> {

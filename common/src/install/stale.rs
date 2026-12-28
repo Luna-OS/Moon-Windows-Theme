@@ -141,7 +141,6 @@ pub fn restart_stale_component(
     let my_pid = std::process::id();
     let procs = running_exe_snapshot();
     let mut killed_any = false;
-    let mut need_overlay = false;
     let mut need_rs_search = false;
     let mut relaunch: Vec<(PathBuf, Option<&'static str>)> = vec![];
     let mut night_light = None;
@@ -169,9 +168,7 @@ pub fn restart_stale_component(
                 killed_any = true;
             }
         }
-        if id == "rust-explorer" {
-            need_overlay = true;
-        } else if id == "rust-search" && target.ends_with(r"\rs.exe") {
+        if id == "rust-search" && target.ends_with(r"\rs.exe") {
             need_rs_search = true;
         } else if path.is_file() {
             let file_name = path.file_name().map(|n| n.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
@@ -198,19 +195,6 @@ pub fn restart_stale_component(
     }
     std::thread::sleep(std::time::Duration::from_millis(250));
 
-    if need_overlay && !run_task("rs-overlay") {
-        let pf = PathBuf::from(crate::launch::program_files_dir());
-        let sh = pf.join(r"rust-explorer\rs-shell.exe");
-        // Prefer starting rs-shell directly with the desktop user's normal token: `explorer.exe <shortcut>`
-        // shows error -2147219195 when Explorer is replaced by MoonShell.
-        if !(sh.is_file() && crate::launch::executable_args(&sh, &["--overlay"])) {
-            let pd = crate::launch::program_data_dir();
-            let lnk = PathBuf::from(pd).join(r"plugin-launcher\rs-overlay.lnk");
-            if lnk.is_file() {
-                let _ = std::process::Command::new(crate::launch::system_program("explorer.exe")).arg(&lnk).spawn();
-            }
-        }
-    }
     if need_rs_search && run_task_prefix("rs-search-") == 0 {
         use std::os::windows::process::CommandExt;
         let pf = PathBuf::from(crate::launch::program_files_dir());

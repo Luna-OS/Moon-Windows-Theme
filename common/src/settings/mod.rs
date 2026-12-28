@@ -1,5 +1,5 @@
 //! Opens a Settings page (`ms-settings:...`). Settings is a Store app: it opens only while Explorer is the shell (activation
-//! fails with 0x80040900 otherwise, also with a shell window of our own registered). So with rust-explorer in place of Explorer:
+//! fails with 0x80040900 otherwise, also with a shell window of our own registered). So with another shell in place of Explorer:
 //! start Explorer for as long as Settings is open, then end it again, which keeps the RAM saving. Done on a background thread:
 //! it waits for processes, a hook or UI thread must not. Shared by Win+I (reshell) and the topbar's menus.
 mod explorer;
@@ -10,17 +10,17 @@ pub const AUTOSTART_SUPPRESSED: &str = "MoonShellSuppressed";
 
 pub use explorer::{
     ensure_explorer_shell, explorer_comes, explorer_lent, explorer_ready, explorer_shell,
-    mark_autostart_done, suppress_runtime_run, wait_for_explorer,
+    mark_autostart_done, wait_for_explorer,
 };
 pub use tray::{ShellTray, find_shell_tray_wnd, find_shell_tray_wnd_excluding, find_shell_tray_wnds_excluding};
 
 use crate::proc;
 use explorer::{
-    ENROLL, LENT, SETTINGS, any_hung, explorer_tray, has_desktop, kill_hung, kill_stale, raise,
+    ENROLL, LENT, SETTINGS, any_hung, explorer_tray, kill_hung, kill_stale, raise,
     settings_shell, showing, w, wait,
 };
 use std::{
-    process::{Command, Stdio},
+    process::Command,
     thread::sleep,
     time::Duration,
 };
@@ -31,8 +31,6 @@ fn run(uri: &str) {
     let mut lent = std::ptr::null_mut();
     if !settings_shell() {
         lent = unsafe { windows_sys::Win32::System::Threading::CreateMutexW(std::ptr::null(), 0, w(LENT).as_ptr()) };
-        // our desktop is a window of class Progman too: with it up Explorer thinks a shell exists and starts as a plain folder host
-        proc::pids("rust-explorer.exe").into_iter().filter(|&p| has_desktop(p)).for_each(proc::kill);
         // a frame host left from an earlier Explorer stays tied to that dead shell: the Settings frame it hosts is cloaked for
         // good. Without a shell its windows are not on screen anyway; COM starts a fresh one for the new Explorer.
         proc::pids("ApplicationFrameHost.exe").into_iter().for_each(proc::kill);
@@ -81,21 +79,10 @@ fn run(uri: &str) {
         }
         kill_stale();
         proc::kill_shell_explorers();
-        let rx = rust_explorer_exe();
-        if rx.is_file() && !proc::pids("rust-explorer.exe").into_iter().any(has_desktop) {
-            // with the user's normal token: the bar runs elevated and calls this from its own process, and an elevated desktop
-            // shuts out wallpaper apps (Wallpaper Engine, Lively): Windows refuses their 0x052C request for the window behind
-            // the icons, sent from a normal process to an elevated one (UIPI, #840)
-            let _ = crate::launch::executable_args(&rx, &["--desktop"]);
-        }
     }
     if !lent.is_null() {
         unsafe { windows_sys::Win32::Foundation::CloseHandle(lent) };
     }
-}
-
-pub(crate) fn rust_explorer_exe() -> std::path::PathBuf {
-    std::path::PathBuf::from(crate::launch::program_files_dir()).join(r"rust-explorer\rust-explorer.exe")
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -200,20 +187,8 @@ fn open_with(uri: &str, own: bool) {
     if open_own_with(uri, own, own_exe, crate::launch::executable_args) {
         return;
     }
-    // run() ends the desktop, so the desktop cannot run it itself: it died half way, with a black screen left (#412)
-    if has_desktop(std::process::id()) {
-        if let Ok(me) = std::env::current_exe() {
-            let _ = Command::new(me).args(["--settings", uri]).stdin(Stdio::null()).spawn();
-            return;
-        }
-    }
     let uri = uri.to_string();
     let _ = std::thread::Builder::new().spawn(move || run(&uri)); // shortcut: dies with the host process, which is long-lived (reshell, topbar)
-}
-
-/// `rust-explorer --settings <address>`: the desktop's helper, lives until Settings is closed.
-pub fn open_and_wait(uri: &str) {
-    run(uri);
 }
 
 /// Windows Settings > Default apps > this app: where the user picks the app as the default for its file types.
@@ -233,7 +208,7 @@ pub fn default_apps_uri(app: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Own, explorer::should_wait_for_explorer, open_own_with, own_page};
+    use super::{Own, open_own_with, own_page};
     use std::path::{Path, PathBuf};
 
     #[test]
@@ -242,23 +217,6 @@ mod tests {
         assert_eq!(super::default_apps_uri("MoonShell-1.0_x~"), "ms-settings:defaultapps?registeredAppMachine=MoonShell-1.0_x~");
         assert_eq!(super::default_apps_uri("Блокнот"), "ms-settings:defaultapps?registeredAppMachine=%D0%91%D0%BB%D0%BE%D0%BA%D0%BD%D0%BE%D1%82");
         assert_eq!(super::default_apps_uri("A&B=C"), "ms-settings:defaultapps?registeredAppMachine=A%26B%3DC");
-    }
-
-    #[test]
-    fn wait_for_explorer_honors_native_desktop_override() {
-        // Explorer is already up -> never wait.
-        assert!(!should_wait_for_explorer(true, false, false, true));
-        assert!(!should_wait_for_explorer(true, true, true, true));
-        // Explorer is not the configured Winlogon shell -> never wait.
-        assert!(!should_wait_for_explorer(false, false, false, false));
-        assert!(!should_wait_for_explorer(false, true, true, false));
-        // Explorer stays the shell (ReplaceExplorer off) -> wait.
-        assert!(should_wait_for_explorer(false, false, false, true));
-        assert!(should_wait_for_explorer(false, false, true, true));
-        // Explorer is being replaced (ReplaceExplorer on, NativeDesktop off) -> do not wait.
-        assert!(!should_wait_for_explorer(false, true, false, true));
-        // NativeDesktop = 1 overrides ReplaceExplorer = 1 -> must wait so topbar/rs-shell do not race Explorer.
-        assert!(should_wait_for_explorer(false, true, true, true));
     }
 
     #[test]

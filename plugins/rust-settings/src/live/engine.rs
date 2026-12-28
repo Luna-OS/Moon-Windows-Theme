@@ -192,8 +192,9 @@ pub(crate) fn engine_stop_if(exe: &Path, target: &Path) -> bool {
     true
 }
 
-/// Wallpaper Engine's own window, to browse the Workshop or change a wallpaper's settings.
+/// Lu Wallpaper's window; else Wallpaper Engine's own, to browse the Workshop or change a wallpaper's settings.
 pub fn open_engine() {
+    if super::lu::lu().is_some() { return super::lu::open(); }
     if let Some(exe) = engine() {
         winrust_common::launch::executable_args(&exe, &[]);
     }

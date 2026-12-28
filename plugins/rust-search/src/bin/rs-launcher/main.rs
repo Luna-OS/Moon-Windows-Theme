@@ -255,7 +255,7 @@ mod tests {
         use winrust_common::shortcuts::{defaults, Action, MOD_CONTROL, Shortcut};
         let t = defaults();
         let mut other_tool = t;
-        other_tool[Action::ExplorerRefresh as usize] = Shortcut::new(MOD_CONTROL, 0x52);
+        other_tool[Action::TaskmgrRefresh as usize] = Shortcut::new(MOD_CONTROL, 0x52);
         assert_eq!(launcher_hotkey_sig(&t, false), launcher_hotkey_sig(&other_tool, false));
 
         let mut search_changed = t;

@@ -16,7 +16,8 @@ What each plugin changes in Windows and how that is undone. Used by the window a
 | `topbar.rs` | topbar, reshell hotkeys, PowerShell profile block (`profile.ps1`), optional journal-backed HKLM Feeds/Widgets policy (`EnableFeeds` / `AllowNewsAndInterests`, deleted on uninstall if absent beforehand) |
 | `sweep.rs` | after the last plugin: which files of the user go, which only when the user says so, which never (test target) |
 | `lyrics.rs` | the mod file that starts Rusty lyrics, installed with topbar (test target) |
-| `explorer/` | rust-explorer as folder handler and (with rs-shell) shell (`mod.rs`, `service_trim.rs`, `folder_bindings.rs`, `folder_backup.rs`, `service_control.rs`, `service_state.rs`, `dword_snapshot.rs`, `guests.rs`) |
+| `explorer/` | Undo only: takes back what earlier versions changed for their own file manager and shell (`mod.rs`, `service_trim.rs`, `folder_bindings.rs`, `folder_backup.rs`, `service_control.rs`, `service_state.rs`, `dword_snapshot.rs`) |
+| `folders.rs` | Folders, Win+E, This PC and the Recycle Bin open in Moon Explorer |
 | `tools/` | wiztree, photoview, rust-settings, debloat, purge, wintools (`mod.rs` shared helpers, `wintools.rs`, `apps.rs`) |
 | `trial.rs` | topbar trial: runs for a while, then the taskbar is put back |
 
@@ -28,6 +29,6 @@ What each plugin changes in Windows and how that is undone. Used by the window a
 - In `journal/ops.rs`, `ucpd_soft` degrades `ERROR_ACCESS_DENIED` to a soft warning only for UCPD-protected entries (`SearchboxTaskbarMode`, `TaskbarDa`, and exact key path segments `UserChoice` / `UserChoiceLatest`); failed forward writes are truncated from the journal before returning.
 - The installer is elevated. Anything a user could write (temp folders, a user-owned journal) must not decide what runs as SYSTEM:
   the payload is unpacked under Program Files and the journal lives there too.
-- Reverse install order matters in `rollback`: rust-explorer (which switched Explorer off) goes before topbar.
+- `rollback` first undoes an old rust-explorer (it had switched Explorer off), then the rest in reverse install order.
 - Pure logic that can be tested goes in its own file with a `[[test]]` entry in the root `Cargo.toml` (only `std` and `t!`/`tf!` inside).
 - A new plugin: file here, `mod`/`pub(crate) use` lines in `mod.rs`, entry in `PLUGINS` (`src/main.rs`), `targets()` and (if not `CLEANUP`) `plugin_files()` in `src/update/release_targets.rs`.

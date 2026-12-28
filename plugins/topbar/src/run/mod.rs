@@ -51,11 +51,11 @@ fn suppress_help(plain_down: bool, modified: bool, enabled: bool, target: bool) 
 }
 
 fn block_help(file: &str) -> bool {
-    matches!(file, "explorer.exe" | "rust-explorer.exe" | "notepad.exe" | "7zfm.exe" | "winrar.exe" | "helppane.exe")
+    matches!(file, "explorer.exe" | "moon-explorer.exe" | "notepad.exe" | "7zfm.exe" | "winrar.exe" | "helppane.exe")
 }
 #[test]
 fn port_f1_scope() {
-    assert!(block_help("7zfm.exe") && block_help("rust-explorer.exe") && block_help("notepad.exe"));
+    assert!(block_help("7zfm.exe") && block_help("moon-explorer.exe") && block_help("notepad.exe"));
     assert!(!block_help("notepad++.exe") && !block_help("firefox.exe"));
 }
 

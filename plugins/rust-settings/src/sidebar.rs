@@ -27,6 +27,8 @@ pub(super) enum Nav {
     Search,
     Item(usize),
     User,
+    /// The user's picture: a click chooses another.
+    Face,
 }
 
 /// The text of a line; rows with the same name are told apart by their section.
@@ -76,6 +78,12 @@ fn user_pill(ch: i32, dpi: i32) -> RECT {
     RECT { left: p(16), top: ch - p(46), right: p(SIDE - 16), bottom: ch - p(14) }
 }
 
+/// The user's picture in their pill `us`.
+fn face(us: RECT, dpi: i32) -> RECT {
+    let p = |v: i32| v * dpi / 96;
+    RECT { left: us.left + p(5), top: us.top + p(4), right: us.left + p(29), bottom: us.top + p(28) }
+}
+
 /// What is under (x, y) (device px).
 pub(super) fn at(a: &App, x: i32, y: i32, ch: i32) -> Option<Nav> {
     let p = |v: i32| v * a.dpi / 96;
@@ -83,6 +91,9 @@ pub(super) fn at(a: &App, x: i32, y: i32, ch: i32) -> Option<Nav> {
     if let Some(nav) = header_at(a.dpi, mini::button_visible(), x, y) { return Some(nav); }
     if within(search_pill(a.dpi)) {
         return Some(Nav::Search);
+    }
+    if within(face(user_pill(ch, a.dpi), a.dpi)) {
+        return Some(Nav::Face);
     }
     if within(user_pill(ch, a.dpi)) {
         return Some(Nav::User);
@@ -228,9 +239,20 @@ pub(super) unsafe fn paint(mem: HDC, a: &App, t: &Theme, ch: i32, searching: boo
             ink.body(12.0, "Ctrl+K", search_hint_rect(a.dpi), t.dim, DT_RIGHT);
         }
         let user = user_name();
-        let face = RECT { left: us.left + p(6), top: us.top + p(5), right: us.left + p(28), bottom: us.top + p(27) };
-        glass::with_canvas(mem, |g| glass::fill_rounded_on(g, face, if t.square || t.themed { t.accent } else { rgb(132, 120, 226) }, 1.0, rd(22)));
-        ink.bold(12.0, &user.chars().next().map_or(String::new(), |c| c.to_uppercase().to_string()), face, t.on_accent, DT_CENTER);
+        let face = face(us, a.dpi);
+        let mut pictured = false;
+        glass::with_canvas(mem, |g| {
+            pictured = winrust_common::avatar::draw_on(g, face.left as f32, face.top as f32, (face.right - face.left) as f32);
+            if !pictured {
+                glass::fill_rounded_on(g, face, if t.square || t.themed { t.accent } else { rgb(132, 120, 226) }, 1.0, rd(24));
+            }
+            glass::fill_rounded_on(g, face, rgb(0, 0, 0), 0.55 * hot(Nav::Face), p(24)); // under the camera
+        });
+        if a.nav_hover == Some(Nav::Face) {
+            ink.icon(12.0, "\u{E722}", face, rgb(255, 255, 255), DT_CENTER);
+        } else if !pictured {
+            ink.bold(12.0, &user.chars().next().map_or(String::new(), |c| c.to_uppercase().to_string()), face, t.on_accent, DT_CENTER);
+        }
         ink.body(13.5, &user, RECT { left: face.right + p(9), right: us.right - p(10), ..us }, t.fg, DT_LEFT);
 
         // the list, cut at its top and at the user's strip
@@ -383,7 +405,7 @@ mod tests {
             let (logo, button) = header(dpi, true);
             assert!(logo.right < button.unwrap().left);
             assert!(button.unwrap().bottom < search_pill(dpi).top);
-            assert_eq!((hit(p(40)), hit(p(100)), hit(ch - p(30))), (Some(Nav::Logo), Some(Nav::Search), Some(Nav::User)));
+            assert_eq!((hit(p(40)), hit(p(100)), at(&a, p(SIDE / 2), ch - p(30), ch), at(&a, p(33), ch - p(30), ch)), (Some(Nav::Logo), Some(Nav::Search), Some(Nav::User), Some(Nav::Face)));
             for (i, entry) in list.iter().enumerate() {
                 let mid = p(NAV_TOP + (tops[i] + tops[i + 1]) / 2);
                 let expected = entry.is_item().then_some(Nav::Item(i));

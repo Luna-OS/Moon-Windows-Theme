@@ -12,6 +12,7 @@ pub mod adaptive_brightness;
 #[cfg(feature = "audio")]
 pub mod audio;
 pub mod apps;
+pub mod avatar;
 pub mod assoc;
 pub mod backbuf;
 pub mod bar_displays;
@@ -42,6 +43,7 @@ pub mod mft;
 pub(crate) mod mft_walk;
 pub mod mft_read;
 pub mod mft_runs;
+pub mod lu_wallpaper;
 pub mod mods;
 pub mod moon_explorer;
 pub mod moon_snip;
@@ -130,27 +132,19 @@ pub fn keeps_builtin(part: &'static str) -> bool {
     on
 }
 
-/// The installed rust-explorer.
+/// The file manager folders open in: Moon Explorer. None = Windows' own.
 pub fn file_manager() -> Option<PathBuf> {
-    Some(PathBuf::from(launch::program_files_dir()).join(r"rust-explorer\rust-explorer.exe")).filter(|p| p.is_file())
+    moon_explorer::exe()
 }
 
-/// Redirect Windows Explorer entry points only while the replacement is enabled.
-pub fn replacement_file_manager() -> Option<PathBuf> {
-    (reg::get_dword(r"HKCU\Software\rs-shell", "ReplaceExplorer") == Some(1)).then(file_manager).flatten()
-}
-
-/// "Show in folder": opens `path`'s folder with the file selected in the installed rust-explorer, else in Windows Explorer.
+/// "Show in folder": opens `path`'s folder with the file selected in Moon Explorer, else in Windows Explorer.
 pub fn reveal(path: &str) {
     if path.trim().is_empty() {
         return;
     }
     match file_manager() {
-        Some(rx) => { launch::executable_args(&rx, &["--select", path]); }
-        None => match moon_explorer::exe() {
-            Some(moon) => { moon_explorer::open(&moon, &[&format!("/select,{path}")]); }
-            None => { launch::explorer_select(path); }
-        },
+        Some(moon) => { moon_explorer::open(&moon, &["--select", path]); }
+        None => { launch::explorer_select(path); }
     }
 }
 
@@ -161,9 +155,9 @@ pub fn is_this_pc_address(address: &str) -> bool {
         .iter().any(|known| address.eq_ignore_ascii_case(known))
 }
 
-/// Open the supported This PC address in the active replacement; leave other addresses alone.
+/// Open the supported This PC address in Moon Explorer; leave other addresses alone.
 pub fn open_this_pc(address: &str) -> bool {
-    is_this_pc_address(address) && replacement_file_manager().is_some_and(|exe| launch::executable_args(&exe, &[THIS_PC]))
+    is_this_pc_address(address) && file_manager().is_some_and(|exe| moon_explorer::open(&exe, &[THIS_PC]))
 }
 
 pub const RECYCLE_BIN: &str = "shell:RecycleBinFolder";
@@ -173,10 +167,9 @@ pub fn is_recycle_bin_address(address: &str) -> bool {
         .iter().any(|known| address.eq_ignore_ascii_case(known))
 }
 
-/// Open the Recycle Bin in the active replacement, which has a window of its own for it. Handed to explorer.exe the
-/// address opens Windows Explorer's bin instead, and leaves an Explorer process behind on every click.
+/// Open the Recycle Bin in Moon Explorer.
 pub fn open_recycle_bin(address: &str) -> bool {
-    is_recycle_bin_address(address) && replacement_file_manager().is_some_and(|exe| launch::executable_args(&exe, &[RECYCLE_BIN]))
+    is_recycle_bin_address(address) && file_manager().is_some_and(|exe| moon_explorer::open(&exe, &[RECYCLE_BIN]))
 }
 
 /// The Windows build number (19045 = Windows 10 22H2, 22000 and up = Windows 11), read once. 0 if the registry will not say.
@@ -365,7 +358,6 @@ mod tests {
             std::fs::write(path, text).unwrap();
         };
         for rel in [
-            r"rust-explorer\rust-explorer.exe",
             r"rust-settings\rust-settings.exe",
             r"rust-settings\rs-wallpaper.exe",
             r"rust-shortcuts\rust-shortcuts.exe",
@@ -460,7 +452,6 @@ mod tests {
         assert_eq!(super::style::data_file("style.txt"), Some(real_pd_path.join(r"MoonShell\style.txt")));
         assert_eq!(super::mem::auto_file(), Some(real_pd_path.join(r"MoonShell\autopurge.txt")));
         assert_eq!(super::file(), Some(real_pd_path.join(r"MoonShell\lang.txt")));
-        assert_eq!(super::file_manager(), Some(real_pf_path.join(r"rust-explorer\rust-explorer.exe")).filter(|p| p.is_file()));
         assert_eq!(
             super::apps::own_start_menus(),
             vec![format!(r"{}\microsoft\windows\start menu\programs\", real_pd.trim_end_matches('\\').to_lowercase())]
@@ -469,7 +460,7 @@ mod tests {
         assert_eq!(super::shortcuts::file(), Some(real_pd_path.join(r"MoonShell\shortcuts.txt")));
         assert_eq!(super::shortcuts::program_file(r"wiztree\wiztree.exe"), real_pf_path.join(r"wiztree\wiztree.exe"));
         assert!(!super::shortcuts::pf(r"bogus-only\probe.exe"), "bogus ProgramFiles probe must not be found");
-        assert_eq!(super::shortcuts::pf(r"rust-explorer\rust-explorer.exe"), real_pf_path.join(r"rust-explorer\rust-explorer.exe").is_file());
+        assert_eq!(super::shortcuts::pf(r"topbar\topbar.exe"), real_pf_path.join(r"topbar\topbar.exe").is_file());
         let installed = real_pf_path.join(r"rust-shortcuts\rust-shortcuts.exe");
         let beside = std::env::current_exe().ok().map(|e| e.with_file_name("rust-shortcuts.exe"));
         assert_eq!(super::shortcuts::tool_exe(), [Some(installed), beside].into_iter().flatten().find(|p| p.is_file()));
@@ -477,7 +468,6 @@ mod tests {
         assert_eq!(super::shell_block::noop_debugger(), format!(r"{real_win}\System32\systray.exe"));
         let own = real_pf_path.join("rust-settings").join("rust-settings.exe");
         assert_eq!(super::settings::own_exe(), own.is_file().then_some(own.clone()));
-        assert_eq!(super::settings::rust_explorer_exe(), real_pf_path.join(r"rust-explorer\rust-explorer.exe"));
         #[cfg(feature = "apps")]
         assert_eq!(super::apps::start_menu_bases(), vec![real_pd_path]);
     }
