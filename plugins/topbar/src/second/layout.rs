@@ -162,8 +162,8 @@ pub(super) fn pick(btns: &[Entry], own: Option<isize>, no_start: bool, no_pins: 
         if let Some(j) = local {
             out.push(j);
             used[j] = true;
-        } else if !no_pins {
-            out.push(i);
+        } else if !no_pins && !btns.iter().any(|b| b.running && b.pin == btns[i].pin) {
+            out.push(i); // an app open on another monitor is on that one's bar only
         }
     }
     for i in 1..btns.len() { if btns[i].mon == m && !used[i] && keep(i) { out.push(i); } }

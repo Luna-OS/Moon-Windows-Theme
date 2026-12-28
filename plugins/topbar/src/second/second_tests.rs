@@ -94,7 +94,7 @@ fn before(b: &[Entry], own: Option<isize>) -> Vec<usize> {
         if let Some(j) = (0..b.len()).find(|&j| b[j].mon == m && b[j].pin == b[i].pin) {
             out.push(j);
             used[j] = true;
-        } else {
+        } else if !b.iter().any(|o| o.running && o.pin == b[i].pin) {
             out.push(i);
         }
     }
@@ -115,10 +115,10 @@ fn pinned_apps_keep_their_slot_on_each_bar() {
     }
     assert_eq!(pick(&mirrored(), None, false, false), [0, 1, 2, 3, 4]);
     assert_eq!(pick(&mirrored(), Some(M), false, false), [0, 1, 2, 4]);
-    // pin 1 runs on M: its running button takes pin 1's slot, before pin 2's idle slot
-    assert_eq!(pick(&per_monitor(), Some(M), false, false), [0, 1, 5, 3, 6]);
-    assert_eq!(pick(&per_monitor(), Some(O), false, false), [0, 1, 2, 7]);
-    assert_eq!(pick(&per_monitor(), Some(EMPTY), false, false), [0, 1, 2, 3]);
+    // pin 1 runs on M: its running button takes pin 1's slot, and pin 2, open on O only, is not here
+    assert_eq!(pick(&per_monitor(), Some(M), false, false), [0, 1, 5, 6]);
+    assert_eq!(pick(&per_monitor(), Some(O), false, false), [0, 1, 7]);
+    assert_eq!(pick(&per_monitor(), Some(EMPTY), false, false), [0, 1]);
 }
 
 #[test]
@@ -130,7 +130,7 @@ fn without_pins_only_the_idle_ones_go() {
     // own monitor: the local running pin and app stay; the primary's pin entries go, pin 2's too though it runs on O
     assert_eq!(pick(&per_monitor(), Some(M), false, true), [0, 5, 6]);
     assert_eq!(pick(&per_monitor(), Some(M), true, true), [5, 6]);
-    assert_eq!(pick(&per_monitor(), Some(M), true, false), [1, 5, 3, 6]);
+    assert_eq!(pick(&per_monitor(), Some(M), true, false), [1, 5, 6]);
     assert_eq!(pick(&per_monitor(), Some(O), false, true), [0, 7]);
     // a monitor without windows: Start alone, then nothing
     assert_eq!(pick(&per_monitor(), Some(EMPTY), false, true), [0]);

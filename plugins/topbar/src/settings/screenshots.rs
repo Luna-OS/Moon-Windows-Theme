@@ -155,6 +155,9 @@ pub(super) unsafe fn shot_rows() -> Vec<Row> {
         return vec![
             Row::new(t!("Снимки и записи делает Moon Snip: Win+Shift+S, PrtSc.", "Moon Snip takes the screenshots and recordings: Win+Shift+S, PrtSc.", de: "Screenshots und Aufnahmen macht Moon Snip: Win+Umschalt+S, Druck."), Kind::Note, |_| {}),
             Row::new(t!("Открыть Moon Snip…", "Open Moon Snip…", de: "Moon Snip öffnen…"), Kind::Action, |_| { crate::moon_snip::open(); }),
+            toggle(t!("Карточка после каждого снимка", "A card after every screenshot", de: "Karte nach jedem Screenshot anzeigen"), crate::opt(Opt::ShotHint) == shot::CARD, || {
+                crate::set_opt(Opt::ShotHint, if crate::opt(Opt::ShotHint) == shot::CARD { 0 } else { shot::CARD });
+            }),
         ];
     }
     let c = shot::cfg();

@@ -266,7 +266,9 @@ pub(super) unsafe fn on_timer(hwnd: HWND, wp: WPARAM) {
                 invalidate_widgets(BAR.load(Relaxed) as HWND); // this tick may run on another window
                 second::invalidate_widgets();
             }
-            if TICK.get().is_multiple_of(30) {
+            let strayed = strayed();
+            if strayed { second::invalidate(); }
+            if strayed || TICK.get().is_multiple_of(30) {
                 refresh_windows(); // safety net for a window event the hook did not report
                 i18n::shortcuts::reload(); // a safety net for a missed broadcast, kept off the hook thread
                 quiet::reload(); // the same

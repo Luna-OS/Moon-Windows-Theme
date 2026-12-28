@@ -90,6 +90,11 @@ pub(crate) unsafe fn follow_hidden() {
     refresh_windows(); // the buttons follow at once: that display's windows move to the primary bar or back to their own
 }
 
+/// Another monitor than the main bar's has a bar.
+pub(crate) fn any() -> bool {
+    !bars().is_empty()
+}
+
 /// The monitor of `id` (`mon_id`) has a bar of its own. False for one without a taskbar: its windows go on the main bar.
 pub(crate) fn has_bar(id: isize) -> bool {
     bar_on(&bars(), id).is_some()

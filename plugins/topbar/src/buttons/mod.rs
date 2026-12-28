@@ -14,13 +14,16 @@ thread_local! {
 
 
 mod build;
+mod monitor;
 mod order;
 mod status;
 mod toast_gate;
 mod drag;
 mod layout;
 
-pub(crate) use build::{refresh_buttons, in_seen_order, mon_id, primary_n};
+pub(crate) use build::{refresh_buttons, in_seen_order, primary_n};
+pub(crate) use monitor::{mon_id, strayed};
+use monitor::{bar_of, main_id};
 #[cfg(test)]
 pub(crate) use build::by_monitor;
 pub(crate) use status::{on_power_broadcast, refresh, refresh_windows, refresh_status, prune_eject_icons};

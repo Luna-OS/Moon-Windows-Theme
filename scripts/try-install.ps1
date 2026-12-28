@@ -65,12 +65,12 @@ $opacity = (Get-Content "$env:ProgramData\MoonShell\bar-opacity.txt" -Raw).Trim(
 if ($opacity -ne '0') { $bad += "the bar is still $opacity % opaque" }
 if ((Get-ItemProperty 'HKCU:\Control Panel\Keyboard').PrintScreenKeyForSnippingEnabled -ne 0) { $bad += 'PrtSc still opens the Snipping Tool' }
 if (Get-AppxPackage Microsoft.ScreenSketch) { $bad += 'the Snipping Tool is still there' }
-# a new picture in Moon Snip's history comes up on the bar
+# a new picture in Moon Snip's history: no card comes up on the bar
 $history = "$env:APPDATA\de.moonsnip.app\history"
 New-Item -ItemType Directory -Force $history | Out-Null
 Start-Sleep 11
 Copy-Item "$Out\2-desktop.png" "$history\$(Get-Date -Format 'yyyyMMdd-HHmmss')-000.png"
-Start-Sleep 3; Shot '2-moon-snip-card'
+Start-Sleep 3; Shot '2-moon-snip-no-card'
 # the bar at the top beside another program's strip of the same height, as a bar that was killed leaves one: a maximized window
 # starts right under ours
 Add-Type 'using System; using System.Runtime.InteropServices; public static class Strip { [StructLayout(LayoutKind.Sequential)] public struct R { public int l, t, r, b; } [StructLayout(LayoutKind.Sequential)] public struct D { public int size; public IntPtr h; public uint msg, edge; public R rc; public IntPtr p; } [DllImport("shell32.dll")] public static extern IntPtr SHAppBarMessage(uint m, ref D d); [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint b, ref R r, uint f); public static void Take(IntPtr h, int w, int high) { var d = new D(); d.size = Marshal.SizeOf(d); d.h = h; d.msg = 0x8123; SHAppBarMessage(0, ref d); d.edge = 1; d.rc.r = w; d.rc.b = high; SHAppBarMessage(2, ref d); SHAppBarMessage(3, ref d); } public static void Leave(IntPtr h) { var d = new D(); d.size = Marshal.SizeOf(d); d.h = h; SHAppBarMessage(1, ref d); } public static int Top() { var r = new R(); SystemParametersInfo(48, 0, ref r, 0); return r.t; } }'

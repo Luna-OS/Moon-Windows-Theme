@@ -120,9 +120,10 @@ pub(crate) unsafe fn screenshot_notice(bar: HWND, window: bool) {
     }
 }
 
-/// Moon Snip took a picture: the same card as for the bar's own.
+/// Moon Snip took a picture: the card of the bar's own, for whoever asked for it.
+pub(crate) const CARD: u32 = 3; // `Opt::ShotHint`: a card after every picture of Moon Snip; unset, there is none
 pub(crate) unsafe fn moon_notice(bar: HWND) {
-    if let Some(p) = crate::moon_snip::last_shot() { notice(bar, &p.to_string_lossy(), String::new()); }
+    if crate::opt(crate::Opt::ShotHint) == CARD && let Some(p) = crate::moon_snip::last_shot() { notice(bar, &p.to_string_lossy(), String::new()); }
 }
 
 pub(crate) unsafe fn say(bar: HWND, msg: String) {
