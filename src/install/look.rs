@@ -119,8 +119,9 @@ pub(crate) fn lk_install() -> Result<(), String> {
     let at = |name: &str| dir.join(name).display().to_string();
     let mut s = Saved::read();
 
+    // ColorPrevalence here paints Windows' own Start and search solid violet; the title bars have their own value below
     let personalize = hkcu(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
-    for (name, v) in [("AppsUseLightTheme", 0), ("SystemUsesLightTheme", 0), ("EnableTransparency", 1), ("ColorPrevalence", 1)] {
+    for (name, v) in [("AppsUseLightTheme", 0), ("SystemUsesLightTheme", 0), ("EnableTransparency", 1), ("ColorPrevalence", 0)] {
         s.dword(&personalize, name, v)?;
     }
     let accent = hkcu(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent");

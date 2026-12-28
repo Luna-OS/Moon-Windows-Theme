@@ -65,7 +65,12 @@ fn lead_row(search: usize, taskview: bool, trash: bool) -> &'static [i32] {
 /// The gear, compressed buttons and power group can have three different slot sizes.
 /// Each caller restores the original font before the next lookup.
 unsafe fn navigation_font(cell: RECT, fallback: HFONT) -> HFONT {
-    let Some(px) = crate::paint::navigation_px(cell) else { return fallback };
+    // the glass tiles of the Moon bar are large: the normal small symbols look lost in them
+    let auto = || {
+        let moon = winrust_common::style::style() == winrust_common::style::Style::Moon && !vert();
+        moon.then(|| if cell.right - cell.left >= sc(36) { sc(19) } else { sc(16) })
+    };
+    let Some(px) = crate::paint::navigation_px(cell).or_else(auto) else { return fallback };
     symbol_font(px, fallback)
 }
 

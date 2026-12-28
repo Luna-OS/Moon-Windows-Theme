@@ -10,10 +10,11 @@ struct App {
     exe: fn(&Path) -> PathBuf,
     /// Downloads its installer into the folder.
     fetch: fn(&Path) -> Result<PathBuf, String>,
+    /// Written as they are, without quotes: an NSIS installer does not know `"/S"`.
     silent: &'static str,
     /// Its uninstaller, from its exe, and the arguments that keep it quiet.
     uninstaller: fn(&Path) -> Option<PathBuf>,
-    uninstall: &'static [&'static str],
+    uninstall: &'static str,
 }
 /// 1: this installer brought it. 0: it was there before.
 const OURS: &str = "InstalledByUs";
@@ -28,7 +29,7 @@ const EXPLORER: App = App {
     },
     silent: "--silent",
     uninstaller: |exe| Some(exe.parent()?.parent()?.join("Update.exe")),
-    uninstall: &["--uninstall", "--silent"],
+    uninstall: "--uninstall --silent",
 };
 
 const SNIP: App = App {
@@ -44,7 +45,7 @@ const SNIP: App = App {
     },
     silent: "/S",
     uninstaller: |exe| Some(exe.parent()?.join("uninstall.exe")),
-    uninstall: &["/S"],
+    uninstall: "/S",
 };
 
 pub(crate) fn mx_installed() -> bool { EXPLORER.installed() }
@@ -86,7 +87,7 @@ impl App {
             // written first: an install cut short is then ours to clean up
             reg_add_dword(self.state, OURS, 1)?;
             // with the user's own rights, never ours: it installs into their profile
-            if !winrust_common::launch::executable_args(&setup, &[self.silent]) {
+            if !winrust_common::launch::executable_cmdline(&setup, self.silent) {
                 return Err(format!("{name}: {}", std::io::Error::last_os_error()));
             }
             wait(180, || exe.is_file() && i18n::proc::pids(&name).is_empty()).then_some(()).ok_or_else(|| {
@@ -100,7 +101,7 @@ impl App {
         if reg_dword(self.state, OURS) == Some(1) && let Some(exe) = self.path().filter(|p| p.is_file()) {
             i18n::proc::kill_exe(&exe);
             let uninstaller = (self.uninstaller)(&exe).filter(|p| p.is_file());
-            let started = uninstaller.is_some_and(|u| winrust_common::launch::executable_args(&u, self.uninstall));
+            let started = uninstaller.is_some_and(|u| winrust_common::launch::executable_cmdline(&u, self.uninstall));
             if !started || !wait(60, || !exe.is_file()) {
                 let app = self.title;
                 return Err(tf!("{app} не удалён: удалите его в «Установленные приложения»", "{app} was not removed: remove it in Installed apps", de: "{app} wurde nicht entfernt: bitte unter „Installierte Apps“ entfernen"));
