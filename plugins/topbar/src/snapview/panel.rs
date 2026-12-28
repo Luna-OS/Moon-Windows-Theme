@@ -34,7 +34,17 @@ pub(crate) fn sync_windows_bar() {
     let want = u32::from(!enabled());
     if i18n::reg::get_dword(KEY, "EnableSnapBar").unwrap_or(1) != want {
         i18n::reg::set_dword(KEY, "EnableSnapBar", want);
+        announce();
     }
+}
+
+/// Explorer reads the value again only when told, as Settings tells it: without this its bar stays until the next sign-in.
+pub(crate) fn announce() {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{HWND_BROADCAST, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_SETTINGCHANGE};
+    std::thread::spawn(|| {
+        let what = wide("TraySettings");
+        unsafe { SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, 0, what.as_ptr() as isize, SMTO_ABORTIFHUNG, 1000, null_mut()) };
+    });
 }
 
 fn held(key: u16) -> bool {

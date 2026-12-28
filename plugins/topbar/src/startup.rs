@@ -231,6 +231,7 @@ pub(super) fn run() {
         RegisterShellHookWindow(hwnd);
         hide_taskbar();
         lang::init(hwnd); refresh_lang();
+        snapview::panel::announce(); // the installer may have switched Windows' snap bar off
         listen_unlock(hwnd);
         place(hwnd);
         tiler::load(); refresh(); // the tiler first: before the first look at the windows

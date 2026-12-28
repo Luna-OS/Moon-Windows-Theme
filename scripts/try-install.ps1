@@ -9,6 +9,15 @@ $exe = (Resolve-Path (Join-Path $Bin 'MoonShell.exe')).Path
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 Add-Type 'using System; using System.Runtime.InteropServices; public static class Keys { [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra); [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title); [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l); }'
 function Press([byte]$Vk) { [Keys]::keybd_event($Vk, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [Keys]::keybd_event($Vk, 0, 2, [UIntPtr]::Zero) }
+# a task that still counts as running ignores the start: wait until it noticed the end of its program
+function Restart-Bar([string]$Side) {
+    [System.IO.File]::WriteAllText("$env:ProgramData\MoonShell\side.txt", $Side)
+    for ($i = 0; $i -lt 20 -and (Get-ScheduledTask topbar).State -eq 'Running'; $i++) { Start-Sleep -Milliseconds 500 }
+    Start-ScheduledTask topbar; Start-Sleep 8
+    if (-not (Get-Process topbar -ErrorAction SilentlyContinue)) { $script:bad += "the bar did not start again ($Side)" }
+}
+# the visible windows under a point, front first: class and program
+Add-Type 'using System; using System.Text; using System.Runtime.InteropServices; public static class Under { [StructLayout(LayoutKind.Sequential)] public struct R { public int l, t, r, b; } [DllImport("user32.dll")] static extern IntPtr GetTopWindow(IntPtr h); [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint c); [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h); [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out R r); [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder s, int n); [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p); [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int n); public static string At(int x, int y) { var o = new StringBuilder(); for (IntPtr h = GetTopWindow(IntPtr.Zero); h != IntPtr.Zero; h = GetWindow(h, 2)) { R r; if (!IsWindowVisible(h) || !GetWindowRect(h, out r) || x < r.l || x >= r.r || y < r.t || y >= r.b) continue; int cloaked; DwmGetWindowAttribute(h, 14, out cloaked, 4); if (cloaked != 0) continue; var c = new StringBuilder(200); GetClassNameW(h, c, 200); uint p; GetWindowThreadProcessId(h, out p); string n = "?"; try { n = System.Diagnostics.Process.GetProcessById((int)p).ProcessName; } catch { } o.AppendLine(n + " " + c + " " + r.l + "," + r.t + "-" + r.r + "," + r.b); } return o.ToString(); } }'
 function Shot([string]$Name) {
     $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
     $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
@@ -68,8 +77,7 @@ Add-Type 'using System; using System.Runtime.InteropServices; public static clas
 Get-Process topbar | Stop-Process -Force
 $form = New-Object System.Windows.Forms.Form
 [Strip]::Take($form.Handle, [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width, 48)
-[System.IO.File]::WriteAllText("$env:ProgramData\MoonShell\side.txt", 'top')
-Start-ScheduledTask topbar; Start-Sleep 8
+Restart-Bar 'top'
 $top = [Strip]::Top()
 $n = Start-Process notepad -WindowStyle Maximized -PassThru; Start-Sleep 3; Shot '2-top-maximized'
 Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
@@ -77,8 +85,7 @@ Write-Host "work area starts at $top"
 if ($top -ne 48) { $bad += "the work area starts at $top, not under the bar" }
 [Strip]::Leave($form.Handle); $form.Dispose()
 Get-Process topbar | Stop-Process -Force
-[System.IO.File]::WriteAllText("$env:ProgramData\MoonShell\side.txt", 'bottom')
-Start-ScheduledTask topbar; Start-Sleep 6
+Restart-Bar 'bottom'
 # Moon Snap: a window dragged to the top gets the panel (and not Windows' own bar), and dropped on a picture it goes to its place
 if ((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced').EnableSnapBar -ne 0) { $bad += "Windows' snap bar is still on" }
 Add-Type 'using System; using System.Runtime.InteropServices; public static class Drag { [StructLayout(LayoutKind.Sequential)] public struct R { public int l, t, r, b; } [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, UIntPtr e); [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int hh, bool p); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out R r, int n); public static R Frame(IntPtr h) { R r; DwmGetWindowAttribute(h, 9, out r, 16); return r; } }'
@@ -89,6 +96,8 @@ for ($i = 0; $i -lt 40; $i++) { Start-Sleep -Milliseconds 500; $h = [Keys]::Find
 [Drag]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
 for ($y = 405; $y -ge 15; $y -= 15) { [void][Drag]::SetCursorPos(900, $y); Start-Sleep -Milliseconds 25 }
 Start-Sleep -Milliseconds 800; Shot '2-moon-snap'
+$at = [Under]::At(900, 5) + [Under]::At(900, 60); Write-Host "under the pointer:`n$at"
+if ($at -notmatch 'moonshell_snap_panel') { $bad += 'Moon Snap did not open' }
 # the panel is centred on the pointer: this is the right half in its fourth picture, below
 [void][Drag]::SetCursorPos(920, 90); Start-Sleep -Milliseconds 600; Shot '2-moon-snap-place'
 [Drag]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 2; Shot '2-moon-snap-dropped'
