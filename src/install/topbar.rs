@@ -192,6 +192,7 @@ pub(crate) fn bar_uninstall() -> Result<(), String> {
     if let Some(ref j) = journal {
         soft("feeds-policy", j.give_back());
     }
+    soft("Moon Snap", snap_bar_back());
     unblock_start();
     let _ = reg_del_val(RUN_KEY, "topbar");
     let _ = crate::task::delete("topbar");

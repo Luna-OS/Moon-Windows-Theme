@@ -50,6 +50,26 @@ pub(crate) fn snipping_back(state: &str) -> Result<(), String> {
     })
 }
 
+/// Windows' own snap bar at the top of the screen goes while the bar shows Moon Snap there. The bar itself switches it later
+/// with its settings (topbar: snapview/panel.rs).
+pub(crate) fn snap_bar_off() -> Result<(), String> {
+    let set = |name: &str| user_roaming_appdata().and_then(|d| fs::read_to_string(d.join(name)).ok()).is_some_and(|s| s.trim() == "1");
+    if ["topbar-no-moon-snap.txt", "topbar-no-drag-snap.txt", "topbar-win-snap.txt"].into_iter().any(set) { return Ok(()); }
+    let key = i18n::reg::for_user(r"HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", &init()?.sid);
+    snap_journal()?.set_reg(&key, "EnableSnapBar", "REG_DWORD", "0")
+}
+
+pub(crate) fn snap_bar_back() -> Result<(), String> {
+    let j = snap_journal()?;
+    j.give_back()?;
+    j.finish_if(true);
+    Ok(())
+}
+
+fn snap_journal() -> Result<Journal, String> {
+    Journal::open("moon-snap", Vec::new)
+}
+
 /// Switches "Translucent Windows" off where it carries the earlier Moon theme's settings. With settings of the user's own it stays,
 /// only Argus is left out: its window has no background of its own under the mod. Comes back with Moon Look's other values.
 pub(crate) fn windhawk_off() -> Result<(), String> {

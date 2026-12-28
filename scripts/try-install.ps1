@@ -75,6 +75,23 @@ if ($top -ne 48) { $bad += "the work area starts at $top, not under the bar" }
 Get-Process topbar | Stop-Process -Force
 [System.IO.File]::WriteAllText("$env:ProgramData\MoonShell\side.txt", 'bottom')
 Start-ScheduledTask topbar; Start-Sleep 6
+# Moon Snap: a window dragged to the top gets the panel (and not Windows' own bar), and dropped on a picture it goes to its place
+if ((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced').EnableSnapBar -ne 0) { $bad += "Windows' snap bar is still on" }
+Add-Type 'using System; using System.Runtime.InteropServices; public static class Drag { [StructLayout(LayoutKind.Sequential)] public struct R { public int l, t, r, b; } [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, UIntPtr e); [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int hh, bool p); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out R r, int n); public static R Frame(IntPtr h) { R r; DwmGetWindowAttribute(h, 9, out r, 16); return r; } }'
+$dragged = Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-Command', 'Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; $f.Text = ''Moon Snap''; [void]$f.ShowDialog()'
+for ($i = 0; $i -lt 40; $i++) { Start-Sleep -Milliseconds 500; $h = [Keys]::FindWindow([NullString]::Value, 'Moon Snap'); if ($h -ne [IntPtr]::Zero) { break } }
+[void][Drag]::MoveWindow($h, 600, 400, 700, 400, $true); [void][Drag]::SetForegroundWindow($h); Start-Sleep 1
+[void][Drag]::SetCursorPos(900, 415); Start-Sleep -Milliseconds 300
+[Drag]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
+for ($y = 405; $y -ge 15; $y -= 15) { [void][Drag]::SetCursorPos(900, $y); Start-Sleep -Milliseconds 25 }
+Start-Sleep -Milliseconds 800; Shot '2-moon-snap'
+# the panel is centred on the pointer: this is the right half in its fourth picture, below
+[void][Drag]::SetCursorPos(920, 90); Start-Sleep -Milliseconds 600; Shot '2-moon-snap-place'
+[Drag]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 2; Shot '2-moon-snap-dropped'
+$r = [Drag]::Frame($h); Write-Host "dropped at $($r.l),$($r.t) - $($r.r),$($r.b)"
+$b = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+if ([Math]::Abs($r.l - $b.Width / 2) -gt 2 -or [Math]::Abs($r.t - $b.Height / 2) -gt 2 -or [Math]::Abs($r.r - $b.Width) -gt 2) { $bad += "Moon Snap dropped the window at $($r.l),$($r.t) - $($r.r),$($r.b)" }
+Stop-Process $dragged -Force -ErrorAction SilentlyContinue
 # a message to one of our windows
 function Post([string]$Class, [uint32]$Msg, [int]$W) {
     $h = [Keys]::FindWindow($Class, [NullString]::Value)

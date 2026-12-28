@@ -97,6 +97,7 @@ The taskbar replacement. `main.rs` declares modules, Win+X tables, and `main`, w
 | `shared.rs` | shared helpers. Start threads with its `spawn` / `spawn_one`: `std::thread::spawn` ends the bar when Windows is out of memory. |
 | `shot/` | PrtSc screenshots without Explorer |
 | `slider.rs` | The quick-panel sliders' arithmetic, on its own so the rules can be tested without Windows. / The brightness a |
+| `snapview/` | the preview of a drag to an edge, and Moon Snap: `layouts.rs` (its arrangements, pure, tested), `panel.rs` (its panel, and Windows' own snap bar off while it is on). |
 | `snap/` | snapping, sticking and tiling windows. |
 | `tiler/` | automatic tiling while switched on (Win+Alt+Y): `layout.rs` (geometry) and `store.rs` (the saved file) are pure, `places.rs` which window goes where, `windows.rs` is the Win32 side, `actions.rs` the keys and drags, `anim.rs` its own thread that glides windows (Hyprland's curve; off with Windows' animation effects), `ring.rs` the gradient ring around the tile in front, `mod.rs` the state and layout. Synced from `refresh_buttons`; puts every window back when switched off or the bar closes. `%APPDATA%\topbar-tiler.txt` keeps the switch, layout and places from before tiling. |
 | `snip.rs` | which capture hotkey the bar takes for itself |

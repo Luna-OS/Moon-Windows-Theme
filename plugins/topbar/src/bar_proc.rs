@@ -297,6 +297,7 @@ unsafe fn reload_bar_opts(hwnd: HWND, hint: usize) {
     if hint == 1 { island::preview_size(next[Opt::IslandAlertSize as usize]); } else { island::update(); }
     if diff(Opt::NeverCombine) || diff(Opt::SideTitles) || diff(Opt::AppIconPx) || diff(Opt::JoinCopies) { refresh_buttons(); }
     if diff(Opt::NotifySide) || diff(Opt::NoToasts) || diff(Opt::FloatDock) { notify_ui::on_theme_changed(); }
+    if diff(Opt::NoMoonSnap) || diff(Opt::NoDragSnap) || diff(Opt::WinSnap) { snapview::panel::sync_windows_bar(); }
     sync_glass_diffs(&old, &next); second::invalidate();
     if second::follow_settings() | clock_changed | moved || old != next { relook(true); }
 }

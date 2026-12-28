@@ -50,7 +50,7 @@ pub(crate) fn arrangeable(ours: bool, visible: bool, iconic: bool, cloaked: bool
 
 /// The windows an arrangement moves: EnumWindows walks them in z-order, so a cascade reads the way switching to
 /// them would.
-unsafe fn collect() -> Vec<HWND> {
+pub(crate) unsafe fn collect() -> Vec<HWND> {
     let mut v: Vec<HWND> = Vec::new();
     EnumWindows(Some(keep), &mut v as *mut _ as isize);
     v

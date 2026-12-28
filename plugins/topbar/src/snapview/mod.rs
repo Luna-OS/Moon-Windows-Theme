@@ -29,6 +29,8 @@ pub(crate) enum Edge {
     TopRight,
     BottomLeft,
     BottomRight,
+    /// a place picked in Moon Snap's panel
+    Zone,
 }
 
 pub(crate) fn is_portrait(r: RECT) -> bool {
@@ -198,7 +200,9 @@ pub(crate) fn check_drag(
 
 
 mod cache;
+mod layouts;
 mod overlay;
+pub(crate) mod panel;
 mod window;
 
 pub(crate) use window::{edge_target, from, invalidate_monitors, moving, refresh_later, start, stop};

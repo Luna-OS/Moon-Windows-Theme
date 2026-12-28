@@ -83,6 +83,7 @@ pub(crate) fn sn_uninstall() -> Result<(), String> {
 
 /// What stands in the way of the installed parts goes, also after an update that only swapped files.
 pub(crate) fn settle() {
+    if bar_dir().join("topbar.exe").is_file() { soft("Moon Snap", snap_bar_off()); }
     if sn_installed() { soft("Snipping Tool", snipping_off(SNIP.state)); }
     if lk_installed() { soft("Windhawk", windhawk_off()); }
 }

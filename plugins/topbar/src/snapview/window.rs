@@ -51,7 +51,7 @@ fn drag_snap_disabled(no_drag_snap: u32, win_snap: u32) -> bool {
     no_drag_snap != 0 || win_snap != 0
 }
 
-fn drag_snap_off() -> bool {
+pub(super) fn drag_snap_off() -> bool {
     drag_snap_disabled(crate::opt(crate::Opt::NoDragSnap), crate::opt(crate::Opt::WinSnap))
 }
 
@@ -64,8 +64,12 @@ unsafe fn hover_target(w: HWND) -> Option<(Edge, RECT)> {
     if GetCursorPos(&mut pt) == 0 {
         return None;
     }
-    let candidate = with_monitors(|mons| hover_edge(pt, mons))?;
-    window_can_snap_now(w, true).then_some(candidate)
+    let candidate = with_monitors(|mons| hover_edge(pt, mons));
+    let monitor = with_monitors(|mons| super::cache::pick_monitor(mons, pt))?;
+    if let Some(Some(place)) = panel::track(w, pt, monitor, || window_can_snap_now(w, true)) {
+        return Some((Edge::Zone, place));
+    }
+    candidate.filter(|_| window_can_snap_now(w, true))
 }
 
 /// Where a drop of window `w` now would put it, in physical pixels (None: no snap).
@@ -77,6 +81,9 @@ pub(crate) unsafe fn edge_target(w: HWND) -> Option<(Edge, RECT)> {
     let mut pt: POINT = zeroed();
     if GetCursorPos(&mut pt) == 0 {
         return None;
+    }
+    if let Some(place) = panel::dropped(pt) {
+        return Some((Edge::Zone, place));
     }
     let [rested, plain] = with_monitors(|mons| drop_edges(pt, mons));
     if rested.is_none() && plain.is_none() {
@@ -109,6 +116,7 @@ pub(crate) unsafe fn start(w: HWND) {
         return;
     }
     hide(p);
+    panel::reset();
     DRAG.set(Some((w as isize, GetTickCount64())));
     DWELL.set(Dwell::default());
     let resizable = GetWindowLongW(w, GWL_STYLE) as u32 & WS_THICKFRAME != 0;
@@ -137,6 +145,7 @@ pub(crate) fn from() -> [i32; 4] {
 
 unsafe fn clear_preview() {
     DRAG.set(None);
+    panel::hide();
     let p = PREVIEW.get();
     if !p.is_null() {
         KillTimer(p, TIMER);
@@ -193,7 +202,9 @@ pub(super) unsafe fn on_tick() {
         hover_target(w)
     };
     let mut d = DWELL.get();
-    let r = tick(&mut d, target, now);
+    // a place in the panel was aimed at: no wait there
+    let picked = target.filter(|t| t.0 == Edge::Zone).map(|t| inset(t.1, INSET));
+    let r = tick(&mut d, target, now).or(picked);
     DWELL.set(d);
     match preview_transition(SHOWN.get(), w as isize, r.map(t)) {
         PreviewAction::Noop => {}
