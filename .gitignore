@@ -1,0 +1,5 @@
+target/
+/payload/*.exe
+*.log
+__pycache__/
+*.pyc

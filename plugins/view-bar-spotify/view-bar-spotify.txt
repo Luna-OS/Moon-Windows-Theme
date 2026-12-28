@@ -1,0 +1,9 @@
+# name: View Bar Spotify
+# author: jefimdev
+# github: https://github.com/jefimdev
+# description: now-playing widget for the MoonShell taskbar, with controls, progress, volume and album art
+startup View Bar Spotify = "%LOCALAPPDATA%\MoonShell\spotify-widget\view-bar-spotify.exe"
+command View Bar Spotify: open = "%LOCALAPPDATA%\MoonShell\spotify-widget\view-bar-spotify.exe"
+command View Bar Spotify: Glass style = "%LOCALAPPDATA%\MoonShell\spotify-widget\view-bar-spotify.exe" --style glass
+command View Bar Spotify: bar style = "%LOCALAPPDATA%\MoonShell\spotify-widget\view-bar-spotify.exe" --style bar
+command View Bar Spotify: close = "%LOCALAPPDATA%\MoonShell\spotify-widget\view-bar-spotify.exe" --close
