@@ -98,6 +98,7 @@ for ($y = 405; $y -ge 15; $y -= 15) { [void][Drag]::SetCursorPos(900, $y); Start
 Start-Sleep -Milliseconds 800; Shot '2-moon-snap'
 $at = [Under]::At(900, 5) + [Under]::At(900, 60); Write-Host "under the pointer:`n$at"
 if ($at -notmatch 'moonshell_snap_panel') { $bad += 'Moon Snap did not open' }
+if ($at -match 'XamlExplorerHostIslandWindow') { $bad += "Windows' snap bar shows beside Moon Snap" }
 # the panel is centred on the pointer: this is the right half in its fourth picture, below
 [void][Drag]::SetCursorPos(920, 90); Start-Sleep -Milliseconds 600; Shot '2-moon-snap-place'
 [Drag]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 2; Shot '2-moon-snap-dropped'
@@ -137,7 +138,8 @@ Start-Process "$env:ProgramFiles\rust-settings\rust-settings.exe" wallpaper; Sta
 Get-Process rust-settings -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Process "$env:ProgramFiles\rust-settings\rust-settings.exe" about; Start-Sleep 5; Shot '4-settings-about'
 Get-Process rust-settings -ErrorAction SilentlyContinue | Stop-Process -Force
-Start-Process explorer.exe 'C:\Windows\Web'; Start-Sleep 8; Shot '4-folder'
+Start-Process 'C:\Windows\Web'; Start-Sleep 10; Shot '4-folder'
+if (-not (Get-Process moon-explorer -ErrorAction SilentlyContinue)) { $bad += 'a folder did not open in Moon Explorer' }
 Get-Process moon-explorer -ErrorAction SilentlyContinue | Stop-Process -Force
 Post 'rs_launcher' 0x0312 1; Start-Sleep 3; Shot '4-search'; Press 0x1B; Start-Sleep 1
 Start-Process notepad; Start-Sleep 3; Shot '5-app'

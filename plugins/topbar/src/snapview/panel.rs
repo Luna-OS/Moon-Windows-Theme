@@ -47,6 +47,33 @@ pub(crate) fn announce() {
     });
 }
 
+/// Is this Explorer's snap bar: at the top of the monitor, as wide as it and low? Task View and Alt+Tab share the class.
+fn is_windows_bar(r: Rt, monitor: Rt) -> bool {
+    r.1 == monitor.1 && r.0 == monitor.0 && r.2 == monitor.2 && (r.3 - r.1) * 2 < monitor.3 - monitor.1
+}
+
+/// Explorer goes on showing its bar until the next sign-in, whatever `EnableSnapBar` says: it is hidden during the drag.
+unsafe fn hide_windows_bar(monitor: Rt) {
+    let class = wide("XamlExplorerHostIslandWindow");
+    let mut w = null_mut();
+    loop {
+        w = FindWindowExW(null_mut(), w, class.as_ptr(), null());
+        if w.is_null() { return; }
+        let mut r = RECT::default();
+        if IsWindowVisible(w) != 0 && GetWindowRect(w, &mut r) != 0 && is_windows_bar(t(r), monitor) { ShowWindowAsync(w, SW_HIDE); }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn only_the_low_strip_at_the_top_is_the_windows_bar() {
+    let m = (0, 0, 1920, 1080);
+    assert!(is_windows_bar((0, 0, 1920, 360), m));
+    assert!(!is_windows_bar(m, m), "Task View");
+    assert!(!is_windows_bar((400, 300, 1500, 700), m), "Alt+Tab");
+    assert!(!is_windows_bar((1920, 0, 3840, 360), m), "another monitor's");
+}
+
 fn held(key: u16) -> bool {
     unsafe { GetAsyncKeyState(i32::from(key)) < 0 }
 }
@@ -68,6 +95,7 @@ pub(super) fn hide() {
 /// `can_snap` is asked only when the pointer calls the panel.
 pub(super) unsafe fn track(w: HWND, pt: POINT, m: cache::MonitorSnap, can_snap: impl FnOnce() -> bool) -> Option<Option<RECT>> {
     if !enabled() || crate::tiler::on() { return None; }
+    if m.contains(pt) && pt.y < m.monitor.1 + (m.monitor.3 - m.monitor.1) / 3 { hide_windows_bar(m.monitor); }
     let open = match OPEN.get().filter(|p| ALPHA_NOW.get() != 0 && p.keeps(pt.x, pt.y)) {
         Some(p) => p,
         None => {
@@ -185,8 +213,8 @@ unsafe fn draw(dc: HDC, p: Panel, (hot, shift): Look) {
             let mine = hot == Some((i, z));
             let icon = if mine { icons.first() } else { others.iter().position(|&k| k == z).and_then(|k| icons.get(k + 1)) };
             let near = hot.is_some_and(|at| at.0 == i);
-            let base = if mine { c.accent } else if icon.is_some() { mix(c.active, c.accent, 0.45) } else if near { c.active } else { c.hover };
-            crate::fill(dc, r, mix(base, c.text, 0.14), s(8));
+            let base = if mine { c.accent } else if icon.is_some() { mix(c.active, c.accent, 0.45) } else { mix(if near { c.active } else { c.hover }, c.text, 0.1) };
+            crate::fill(dc, r, mix(base, c.text, 0.22), s(8));
             crate::fill(dc, inset(r, 1), base, s(7));
             if let Some(&icon) = icon.filter(|i| !i.is_null()) {
                 let d = s(20).min(r.right - r.left - 2).min(r.bottom - r.top - 2);
