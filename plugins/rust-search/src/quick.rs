@@ -43,7 +43,7 @@ fn answers_direct<F: FnOnce() -> Vec<(u32, String)>>(q: &str, mods: &[Mod], proc
     let mut v = vec![];
     // the mod store: "mods", "мод", "store", "магазин"
     // the whole query: "report 2024" looks for a file
-    if ["mod", "mods", "мод", "моды", "модов", "моди", "модів", "store", "магазин"].contains(&ql.as_str()) {
+    if (cfg!(test) || winrust_common::keeps_builtin("ModStore")) && ["mod", "mods", "мод", "моды", "модов", "моди", "модів", "store", "магазин"].contains(&ql.as_str()) {
         store_rows(&mut v);
         return v;
     }

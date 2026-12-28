@@ -173,7 +173,13 @@ pub fn icon_ink() -> u32 {
 /// A raised surface (a card, a tile): pure white on the light style, a step up from the background on the dark ones.
 pub fn card() -> u32 {
     if let Some(t) = super::atmos::current() { return t.surface; }
-    if style().light() { rgb(255, 255, 255) } else { mix(pal().bg, pal().text, 0.06) }
+    if style().light() {
+        rgb(255, 255, 255)
+    } else if style() == Style::Moon {
+        mix(pal().bg, pal().hover, 0.7) // night blue all the way, no grey from the text colour
+    } else {
+        mix(pal().bg, pal().text, 0.06)
+    }
 }
 
 /// The tile of the app in front: a hint of the accent, clearly lit in the Moon style.

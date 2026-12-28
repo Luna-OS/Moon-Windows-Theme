@@ -40,8 +40,11 @@ pub(crate) unsafe fn sync_hotkeys(h: HWND, force: bool) -> Option<bool> {
 
 pub(crate) unsafe fn reload_hotkeys(h: HWND) {
     winrust_common::shortcuts::reload();
+    let keys = || LAST_HOTKEY_SIG.lock().unwrap().map(|s| s.0);
+    let before = keys();
     if let Some(ok) = sync_hotkeys(h, false) {
-        if !ok {
+        // only right after the user picked a key that is taken, not when the bar starts or ends
+        if !ok && before != keys() {
             let key = winrust_common::shortcuts::get(winrust_common::shortcuts::Action::SearchOpen).display();
             std::thread::spawn(move || {
                 let text = winrust_common::tf!("Горячая клавиша {} занята другой программой", "Shortcut {} is already in use by another program", ar: "الاختصار {} قيد الاستخدام بالفعل من برنامج آخر", ja: "ショートカット {} は他のプログラムで使用中です", pt: "O atalho {} já está em uso por outro programa", zh: "快捷键 {} 已被其他程序占用", es: "El atajo {} ya lo usa otro programa", tw: "快速鍵 {} 已被其他程式使用", uk: "Гаряча клавіша {} зайнята іншою програмою", fr: "Le raccourci {} est déjà utilisé par un autre programme", de: "Das Tastenkürzel {} wird bereits von einem anderen Programm verwendet", tr: "{} kısayolu başka bir program tarafından kullanılıyor", pl: "Skrót {} jest już używany przez inny program", key);

@@ -64,6 +64,7 @@ pub(crate) fn watch_external_capture() {
     std::thread::spawn(|| {
         let Some(session) = session_of(std::process::id()) else { return };
         loop {
+            crate::moon_snip::watch(|name| matching_process_in_session(session, |n| n.eq_ignore_ascii_case(name)));
             if crate::opt(crate::Opt::NoSnip) != 0 {
                 EXTERNAL_CAPTURE.store(false, Relaxed);
             } else {

@@ -85,7 +85,7 @@ pub(crate) fn replaces_nothing(name: &str) -> bool {
 
 /// The parts that make Moon Shell what it is. What they change in Windows comes back on uninstall, and the window asks first.
 fn core(name: &str) -> bool {
-    matches!(name, "topbar" | "moon-look" | "moon-explorer" | "rust-search" | "rtaskmgr-win32" | "rust-shortcuts")
+    matches!(name, "topbar" | "moon-look" | "moon-explorer" | "moon-snip" | "rust-search" | "rtaskmgr-win32" | "rust-shortcuts")
 }
 
 /// What the window has picked when it opens: what is installed, and on a system without MoonShell its core and the tools that

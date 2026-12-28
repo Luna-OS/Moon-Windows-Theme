@@ -44,6 +44,7 @@ pub mod mft_read;
 pub mod mft_runs;
 pub mod mods;
 pub mod moon_explorer;
+pub mod moon_snip;
 pub mod numbers;
 pub mod frames;
 pub mod hdr;
@@ -114,6 +115,19 @@ pub fn wlan_api() -> bool {
         let name: Vec<u16> = "wlanapi.dll".encode_utf16().chain([0]).collect();
         !unsafe { LoadLibraryExW(name.as_ptr(), std::ptr::null_mut(), LOAD_LIBRARY_SEARCH_SYSTEM32) }.is_null() // stays loaded for the delay-load stubs
     })
+}
+
+/// WinRust parts Moon Shell leaves out: `Screenshots` (Moon Snip does that) and `ModStore`. The text `builtin` in
+/// `HKCU\Software\MoonShell\<name>` brings one back. Read once.
+pub fn keeps_builtin(part: &'static str) -> bool {
+    static KEPT: std::sync::Mutex<Vec<(&str, bool)>> = std::sync::Mutex::new(Vec::new());
+    let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(k) = kept.iter().find(|k| k.0 == part) {
+        return k.1;
+    }
+    let on = reg::get_text(r"HKCU\Software\MoonShell", part).is_some_and(|v| v.eq_ignore_ascii_case("builtin"));
+    kept.push((part, on));
+    on
 }
 
 /// The installed rust-explorer.

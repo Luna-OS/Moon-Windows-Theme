@@ -70,6 +70,7 @@ pub(crate) fn taskview_shown() -> bool {
 
 /// Effective Mod store banner visibility in Start for the current bar style.
 pub(crate) fn store_shown() -> bool {
+    if !cfg!(test) && !i18n::keeps_builtin("ModStore") { return false; }
     if mac() { i18n::style::glass_cfg().store } else { opt(Opt::NoStore) == 0 }
 }
 

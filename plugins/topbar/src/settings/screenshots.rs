@@ -151,6 +151,12 @@ unsafe fn pick_folder(owner: HWND) -> Option<String> {
 
 /// The "Screenshots" section.
 pub(super) unsafe fn shot_rows() -> Vec<Row> {
+    if !crate::moon_snip::builtin() {
+        return vec![
+            Row::new(t!("Снимки и записи делает Moon Snip: Win+Shift+S, PrtSc.", "Moon Snip takes the screenshots and recordings: Win+Shift+S, PrtSc.", de: "Screenshots und Aufnahmen macht Moon Snip: Win+Umschalt+S, Druck."), Kind::Note, |_| {}),
+            Row::new(t!("Открыть Moon Snip…", "Open Moon Snip…", de: "Moon Snip öffnen…"), Kind::Action, |_| crate::moon_snip::open()),
+        ];
+    }
     let c = shot::cfg();
     let on = |o: Opt| crate::opt(o) == 0;
     let mut v = vec![

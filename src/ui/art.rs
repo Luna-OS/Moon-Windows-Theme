@@ -67,6 +67,12 @@ pub(crate) unsafe fn art(ui: &Ui, plugin: &Plugin, b: Box4, on: bool) {
                 p.rect(116.0, y + 2.0, 28.0, 5.0, n, 102);
             }
         }
+        "moon-snip" => {
+            for (x, y, dx, dy) in [(14.0, 10.0, 1.0, 1.0), (146.0, 10.0, -1.0, 1.0), (14.0, 90.0, 1.0, -1.0), (146.0, 90.0, -1.0, -1.0)] {
+                p.line(&[(x + 26.0 * dx, y), (x, y), (x, y + 22.0 * dy)], 5.0, c);
+            }
+            p.poly(&winrust_common::style::star(80.0, 50.0, 26.0), if on { white } else { n }, 255);
+        }
         "moon-look" => {
             use winrust_common::style::{crescent, star};
             let at = |pts: Vec<(f32, f32)>| pts.into_iter().map(|(x, y)| (x + 80.0, y + 50.0)).collect::<Vec<_>>();

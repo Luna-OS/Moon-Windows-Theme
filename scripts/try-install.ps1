@@ -17,7 +17,7 @@ function Shot([string]$Name) {
     $bmp.Save((Join-Path $Out "$Name.png")); $g.Dispose(); $bmp.Dispose()
     Write-Host "shot: $Name ($($b.Width)x$($b.Height))"
 }
-function Cli([string[]]$A) {
+function Invoke-MoonShell([string[]]$A) {
     $p = Start-Process $exe $A -PassThru -Wait -RedirectStandardOutput "$Out\cli.txt" -RedirectStandardError "$Out\cli-err.txt"
     Get-Content "$Out\cli.txt", "$Out\cli-err.txt" | Write-Host
     $p.ExitCode
@@ -30,21 +30,25 @@ $env:WINRUST_STYLE = $null
 
 $w = Start-Process $exe -PassThru
 Start-Sleep 5; Shot '1-installer'
+(New-Object -ComObject Shell.Application).MinimizeAll() # the runner's own console
 Stop-Process $w -Force
 
-$code = Cli 'install', 'topbar', 'moon-look', 'moon-explorer', 'rust-settings', '--yes'
+$code = Invoke-MoonShell 'install', 'topbar', 'moon-look', 'moon-explorer', 'moon-snip', 'rust-search', 'rust-settings', '--yes'
 if ($code) { $bad += "install ended with $code" }
 Get-Content "$env:ProgramData\plugin-launcher\install.log" -ErrorAction SilentlyContinue | Write-Host
 Start-Sleep 8; Shot '2-desktop'
 foreach ($n in 'topbar', 'reshell') { if (-not (Get-Process $n -ErrorAction SilentlyContinue)) { $bad += "$n is not running" } }
 if (-not (Test-Path "$env:LOCALAPPDATA\moon-explorer\current\moon-explorer.exe")) { $bad += 'Moon Explorer is not installed' }
+if (-not (Test-Path "$env:LOCALAPPDATA\Moon Snip\moon-snip.exe")) { $bad += 'Moon Snip is not installed' }
 if ((& $wallpaper) -notlike '*moon-night.jpg') { $bad += "wallpaper: $(& $wallpaper)" }
 Press 0x5B; Start-Sleep 3; Shot '3-start'; Press 0x1B; Start-Sleep 1
 Start-Process "$env:ProgramFiles\rust-settings\rust-settings.exe"; Start-Sleep 5; Shot '4-settings'
 Get-Process rust-settings -ErrorAction SilentlyContinue | Stop-Process -Force
+# the search opens although another program would hold its hotkey; here at least that it opens without a message box
+[Keys]::keybd_event(0x5B, 0, 0, [UIntPtr]::Zero); Press 0x53; [Keys]::keybd_event(0x5B, 0, 2, [UIntPtr]::Zero); Start-Sleep 3; Shot '4-search'; Press 0x1B
 Start-Process notepad; Start-Sleep 3; Shot '5-app'
 
-$code = Cli 'rollback', '--yes'
+$code = Invoke-MoonShell 'rollback', '--yes'
 if ($code) { $bad += "rollback ended with $code" }
 Start-Sleep 5; Shot '6-removed'
 if (Get-Process topbar -ErrorAction SilentlyContinue) { $bad += 'topbar still runs after the removal' }

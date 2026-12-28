@@ -28,8 +28,15 @@ pub(crate) unsafe fn click(h: i32, left: bool, mid: bool) {
             if let Some(exe) = exe {
                 if !open_launcher() {
                     // killed: restart it; faked Alt+Space opens the window menu (#291)
-                    let _ = i18n::launch::program(&exe.to_string_lossy());
-                    fly::toggle_click(fly::Kind::Start);
+                    static BUSY: AtomicBool = AtomicBool::new(false);
+                    shared::spawn_one(&BUSY, move || {
+                        let _ = i18n::launch::program(&exe.to_string_lossy());
+                        // it answers as soon as its window is there
+                        for _ in 0..30 {
+                            thread::sleep(std::time::Duration::from_millis(100));
+                            if open_launcher() { return; }
+                        }
+                    });
                 }
             } else {
                 fly::toggle_click(fly::Kind::Start);

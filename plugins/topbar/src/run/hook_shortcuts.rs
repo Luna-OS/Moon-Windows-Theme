@@ -86,8 +86,16 @@ pub(super) unsafe fn handle_shortcuts(k: &KBDLLHOOKSTRUCT, down0: bool) -> bool 
         }
         return true;
     }
+    let no_snip = opt(Opt::NoSnip) != 0 || !crate::moon_snip::builtin();
+    if no_snip && opt(Opt::NoSnip) == 0 && crate::moon_snip::takes(cur, k.vkCode) {
+        if down0 && WIN_HELD.swap(k.vkCode, Relaxed) != k.vkCode {
+            if cur & sc::MOD_WIN != 0 { suppress_start(); } else { WIN_ALONE.store(false, Relaxed); }
+            PostMessageW(BAR.load(Relaxed) as HWND, SNIP, 0, 0);
+        }
+        return true;
+    }
     // Win+Shift+R: record the screen, or end the recording
-    if opt(Opt::NoSnip) == 0 {
+    if !no_snip {
         for (action, command) in [(Action::BarPinClipboard, 6), (Action::BarPinsVisible, 7), (Action::BarPinsPass, 8)] {
             if is(action) {
                 if down0 && WIN_HELD.swap(k.vkCode, Relaxed) != k.vkCode {
@@ -100,7 +108,7 @@ pub(super) unsafe fn handle_shortcuts(k: &KBDLLHOOKSTRUCT, down0: bool) -> bool 
             }
         }
     }
-    if crate::snip::records(opt(Opt::NoSnip) != 0, sc::cached(Action::BarRecord), cur, k.vkCode) {
+    if crate::snip::records(no_snip, sc::cached(Action::BarRecord), cur, k.vkCode) {
         if down0 && WIN_HELD.swap(k.vkCode, Relaxed) != k.vkCode {
             eat_win();
             PostMessageW(BAR.load(Relaxed) as HWND, SNIP, 6, 0);
@@ -108,7 +116,7 @@ pub(super) unsafe fn handle_shortcuts(k: &KBDLLHOOKSTRUCT, down0: bool) -> bool 
         return true;
     }
     let capture = crate::snip::owned(
-        opt(Opt::NoSnip) != 0,
+        no_snip,
         crate::snip::external_capture_running(),
         EXPLORER_UP.load(Relaxed),
         opt(Opt::ShotAlways) != 0,

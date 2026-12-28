@@ -24,6 +24,7 @@ WinRust und Moon Shell benutzen dieselben Ordner und Tastenkürzel. Ist WinRust 
 | **Moon Look** | Moon-Hintergrund, Dunkelmodus, lila Akzent, Ordnersymbole und Sounds für Windows selbst |
 | **Taskleiste** | Durchsichtige Leiste, jede App auf ihrer Glas-Kachel, Mondsichel als Start, eigenes Startmenü, Schnelleinstellungen |
 | **Moon Explorer** | Der Dateimanager. Fehlt er, lädt der Installer ihn von GitHub |
+| **Moon Snip** | Screenshots und Aufnahmen mit Win+Umschalt+S und Druck. Fehlt es, lädt der Installer es von GitHub |
 | **Explorer-Ersatz** | Eigener Desktop, der Windows-Explorer läuft nicht mehr als Shell (nicht vorausgewählt) |
 | **Suche** | Dateisuche über alle NTFS-Laufwerke mit Alt+Leertaste |
 | **Task-Manager**, **Einstellungen**, **Tastenkürzel** | Eigene Programme statt der von Windows |
@@ -79,7 +80,7 @@ Unter Linux lässt sich der Code mit `cargo xwin check --target x86_64-pc-window
 
 ## Auf Basis von WinRust
 
-Leiste, Suche, Task-Manager, Einstellungen, Installer und die Technik darunter sind die Arbeit von [HuhDept und den Mitwirkenden von WinRust](https://github.com/HuhDept/WinRust) ([CONTRIBUTORS.md](CONTRIBUTORS.md)), lizenziert unter [MIT](LICENSE-MIT) oder [Apache-2.0](LICENSE-APACHE). Moon Shell ist ein unabhängiger Fork und kein offizielles WinRust. Von Moon kommen Name, Stil, Symbole, Moon Look, die Anbindung an Moon Explorer und das Entfern-Programm. Der Mod-Store ist der von WinRust.
+Leiste, Suche, Task-Manager, Einstellungen, Installer und die Technik darunter sind die Arbeit von [HuhDept und den Mitwirkenden von WinRust](https://github.com/HuhDept/WinRust) ([CONTRIBUTORS.md](CONTRIBUTORS.md)), lizenziert unter [MIT](LICENSE-MIT) oder [Apache-2.0](LICENSE-APACHE). Moon Shell ist ein unabhängiger Fork und kein offizielles WinRust. Von Moon kommen Name, Stil, Symbole, Moon Look, die Anbindung an Moon Explorer und das Entfern-Programm. Das Screenshot-Werkzeug und der Mod-Store von WinRust sind abgeschaltet. Der Text `Screenshots` bzw. `ModStore` = `builtin` unter `HKCU\Software\MoonShell` holt sie zurück.
 
 WinRust hat eine [Erklärung gegen KI-Training durch Anthropic](https://github.com/HuhDept/WinRust/blob/main/ANTHROPIC-AI-TRAINING-REFUSAL.md) veröffentlicht. Sie gilt für den übernommenen Code auch hier weiter.
 

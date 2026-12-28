@@ -198,6 +198,18 @@ const PLUGINS: &[Plugin] = &[
         glyph: "\u{E8B7}", // folder
     },
     Plugin {
+        name: "moon-snip",
+        title: Tr("Moon Snip", "Moon Snip", "Moon Snip", "Moon Snip", "Moon Snip"),
+        group: APPS,
+        desc: Tr("Снимки и записи экрана с редактором: Win+Shift+S и PrtSc. Если Moon Snip нет, он загружается с GitHub.", "Screenshots and recordings with an editor: Win+Shift+S and PrtSc. Downloaded from GitHub when Moon Snip is missing.", "エディター付きのスクリーンショットと録画: Win+Shift+S と PrtSc。Moon Snip がない場合は GitHub からダウンロードします。", "Capturas e gravações de tela com editor: Win+Shift+S e PrtSc. Baixado do GitHub se o Moon Snip faltar.", "带编辑器的截图和录屏：Win+Shift+S 和 PrtSc。缺少 Moon Snip 时从 GitHub 下载。"),
+        warn: Tr("Win+Shift+S открывает Moon Snip вместо «Ножниц». Он запускается вместе с Windows.", "Win+Shift+S opens Moon Snip instead of the Snipping Tool. It starts with Windows.", "Win+Shift+S は Snipping Tool ではなく Moon Snip を開きます。Windows と同時に起動します。", "Win+Shift+S abre o Moon Snip em vez da Ferramenta de Captura. Ele inicia com o Windows.", "Win+Shift+S 会打开 Moon Snip 而不是截图工具。它随 Windows 启动。"),
+        installed: sn_installed,
+        actions: Some((sn_install, sn_uninstall)),
+        settings: false,
+        bulk: true,
+        glyph: "\u{E722}", // camera
+    },
+    Plugin {
         name: "moon-look",
         title: Tr("Оформление Moon", "Moon Look", "Moon の外観", "Visual Moon", "Moon 外观"),
         group: SHELL,

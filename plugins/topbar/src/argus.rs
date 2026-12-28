@@ -124,12 +124,26 @@ pub(crate) fn width() -> i32 {
     SLOT_W.get() + sc(6)
 }
 
+/// The room from the strip's left end to the tray, when it stands at most `gap` before the tray (0: it is elsewhere).
+fn reserve(left: i32, right: i32, tray: i32, gap: i32) -> i32 {
+    if right > left && (0..=gap).contains(&(tray - right)) { tray - left } else { 0 }
+}
+
 /// The strip's width, as it is now (never smaller than what it has already taken this run).
 unsafe fn follow(hwnd: HWND, m: HWND) {
     let mut r: RECT = zeroed();
     if GetWindowRect(m, &mut r) != 0 && r.right > r.left && r.right - r.left > SLOT_W.get() {
         SLOT_W.set(r.right - r.left);
         InvalidateRect(hwnd, null(), 0);
+    }
+    // Argus leaves a gap between its strip and the tray: without it in the reserve the strip lay over the tray icons
+    let mut t: RECT = zeroed();
+    if !TRAY.get().is_null() && GetWindowRect(TRAY.get(), &mut t) != 0 {
+        let need = reserve(r.left, r.right, t.left, sc(80));
+        if need > SLOT_W.get() {
+            SLOT_W.set(need);
+            InvalidateRect(hwnd, null(), 0);
+        }
     }
 }
 
@@ -157,6 +171,14 @@ pub(crate) unsafe fn release(hwnd: HWND) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_gap_before_the_tray_is_reserved_too() {
+        assert_eq!(reserve(100, 285, 305, 80), 205);
+        assert_eq!(reserve(100, 285, 285, 80), 185);
+        assert_eq!(reserve(100, 285, 900, 80), 0, "not placed next to the tray yet");
+        assert_eq!(reserve(100, 285, 200, 80), 0);
+    }
 
     #[test]
     fn finds_a_child_strip_and_keeps_the_tray_anchor_stable_as_it_grows() {

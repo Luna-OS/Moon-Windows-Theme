@@ -187,6 +187,8 @@ pub fn text(l: Lang, en: &str) -> Option<&'static str> {
             _ => return None,
         },
         Lang::De => match en {
+            "Screenshots and recordings with an editor: Win+Shift+S and PrtSc. Downloaded from GitHub when Moon Snip is missing." => "Screenshots und Aufnahmen mit Editor: Win+Umschalt+S und Druck. Wird von GitHub geladen, wenn Moon Snip fehlt.",
+            "Win+Shift+S opens Moon Snip instead of the Snipping Tool. It starts with Windows." => "Win+Umschalt+S öffnet Moon Snip statt des Snipping Tools. Es startet mit Windows.",
             "The Moon Explorer file manager: tabs, dual panes, archives that open like folders. Downloaded from GitHub when it is missing. MoonShell opens folders in it." => "Der Dateimanager Moon Explorer: Tabs, zwei Fensterbereiche, Archive wie Ordner. Wird von GitHub geladen, wenn er fehlt. MoonShell öffnet Ordner darin.",
             "Windows stays as it is: Moon Explorer is installed for your user and updates itself." => "Windows bleibt unverändert: Moon Explorer wird für deinen Benutzer installiert und aktualisiert sich selbst.",
             "Moon wallpaper, dark mode, lilac accent, folder icons and sounds for Windows itself." => "Moon-Hintergrund, Dunkelmodus, lila Akzentfarbe, Ordnersymbole und Sounds für Windows selbst.",

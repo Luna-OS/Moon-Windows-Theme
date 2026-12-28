@@ -1,53 +1,113 @@
-//! Moon Explorer as the file manager: downloaded from its own releases and installed for the signed-in user when it is missing.
-//! It updates itself. Uninstall removes it only when this installer brought it.
+//! The other Moon apps, downloaded from their own releases and installed for the signed-in user when they are missing: Moon Explorer
+//! (folders open in it) and Moon Snip (screenshots). They update themselves. Uninstall removes one only when this installer
+//! brought it.
 use crate::*;
-use winrust_common::moon_explorer::{DOWNLOADS, SETUP, exe_in};
+use winrust_common::{moon_explorer, moon_snip};
 
-const MX_STATE: &str = r"HKLM\SOFTWARE\plugin-launcher\moon-explorer";
+struct App {
+    title: &'static str,
+    state: &'static str,
+    exe: fn(&Path) -> PathBuf,
+    /// Downloads its installer into the folder.
+    fetch: fn(&Path) -> Result<PathBuf, String>,
+    silent: &'static str,
+    /// Its uninstaller, from its exe, and the arguments that keep it quiet.
+    uninstaller: fn(&Path) -> Option<PathBuf>,
+    uninstall: &'static [&'static str],
+}
 /// 1: this installer brought it. 0: it was there before.
-const MX_OURS: &str = "InstalledByUs";
+const OURS: &str = "InstalledByUs";
 
-fn mx_exe() -> Option<PathBuf> {
-    user_local_appdata().map(|d| exe_in(&d))
-}
+const EXPLORER: App = App {
+    title: "Moon Explorer",
+    state: r"HKLM\SOFTWARE\plugin-launcher\moon-explorer",
+    exe: moon_explorer::exe_in,
+    fetch: |dir| {
+        let setup = dir.join(moon_explorer::SETUP);
+        crate::update::download(&format!("{}/{}", moon_explorer::DOWNLOADS, moon_explorer::SETUP), &setup).map(|()| setup)
+    },
+    silent: "--silent",
+    uninstaller: |exe| Some(exe.parent()?.parent()?.join("Update.exe")),
+    uninstall: &["--uninstall", "--silent"],
+};
 
-pub(crate) fn mx_installed() -> bool {
-    reg_dword(MX_STATE, MX_OURS).is_some() && mx_exe().is_some_and(|p| p.is_file())
-}
+const SNIP: App = App {
+    title: "Moon Snip",
+    state: r"HKLM\SOFTWARE\plugin-launcher\moon-snip",
+    exe: moon_snip::exe_in,
+    fetch: |dir| {
+        let (release, setup) = (dir.join("release.json"), dir.join("moon-snip-setup.exe"));
+        crate::update::download(moon_snip::RELEASE_API, &release)?;
+        let text = fs::read_to_string(&release).map_err(|e| e.to_string())?;
+        let url = moon_snip::setup_url(&text).ok_or("Moon Snip: no Windows installer in the latest release")?;
+        crate::update::download(url, &setup).map(|()| setup)
+    },
+    silent: "/S",
+    uninstaller: |exe| Some(exe.parent()?.join("uninstall.exe")),
+    uninstall: &["/S"],
+};
 
-pub(crate) fn mx_install() -> Result<(), String> {
-    let exe = mx_exe().ok_or("LOCALAPPDATA")?;
-    if exe.is_file() {
-        if reg_dword(MX_STATE, MX_OURS).is_none() {
-            reg_add_dword(MX_STATE, MX_OURS, 0)?;
-        }
-        return Ok(());
+pub(crate) fn mx_installed() -> bool { EXPLORER.installed() }
+pub(crate) fn mx_install() -> Result<(), String> { EXPLORER.install() }
+pub(crate) fn mx_uninstall() -> Result<(), String> { EXPLORER.remove() }
+
+pub(crate) fn sn_installed() -> bool { SNIP.installed() }
+pub(crate) fn sn_install() -> Result<(), String> {
+    SNIP.install()?;
+    // in the background from now on, so that Win+Shift+S works at once
+    if let Some(exe) = SNIP.path().filter(|_| i18n::proc::pids(moon_snip::EXE).is_empty()) {
+        let _ = winrust_common::launch::executable_args(&exe, &["--hidden"]);
     }
-    // the folder is under Program Files: nobody without admin rights can swap the file before it starts
-    with_payload(&[], |d| {
-        let setup = d.join(SETUP);
-        crate::update::download(&format!("{DOWNLOADS}/{SETUP}"), &setup)?;
-        // written first: an install cut short is then ours to clean up
-        reg_add_dword(MX_STATE, MX_OURS, 1)?;
-        // with the user's own rights, never ours: it installs into their profile
-        if !winrust_common::launch::executable_args(&setup, &["--silent"]) {
-            return Err(format!("{SETUP}: {}", std::io::Error::last_os_error()));
+    Ok(())
+}
+pub(crate) fn sn_uninstall() -> Result<(), String> { SNIP.remove() }
+
+impl App {
+    fn path(&self) -> Option<PathBuf> {
+        user_local_appdata().map(|d| (self.exe)(&d))
+    }
+
+    fn installed(&self) -> bool {
+        reg_dword(self.state, OURS).is_some() && self.path().is_some_and(|p| p.is_file())
+    }
+
+    fn install(&self) -> Result<(), String> {
+        let exe = self.path().ok_or("LOCALAPPDATA")?;
+        if exe.is_file() {
+            if reg_dword(self.state, OURS).is_none() {
+                reg_add_dword(self.state, OURS, 0)?;
+            }
+            return Ok(());
         }
-        wait(180, || exe.is_file() && i18n::proc::pids(SETUP).is_empty()).then_some(()).ok_or_else(|| {
-            t!("Moon Explorer не установился вовремя", "Moon Explorer did not finish installing in time", de: "Moon Explorer wurde nicht rechtzeitig fertig installiert").to_string()
+        // the folder is under Program Files: nobody without admin rights can swap the file before it starts
+        with_payload(&[], |d| {
+            let setup = (self.fetch)(d)?;
+            let name = setup.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            // written first: an install cut short is then ours to clean up
+            reg_add_dword(self.state, OURS, 1)?;
+            // with the user's own rights, never ours: it installs into their profile
+            if !winrust_common::launch::executable_args(&setup, &[self.silent]) {
+                return Err(format!("{name}: {}", std::io::Error::last_os_error()));
+            }
+            wait(180, || exe.is_file() && i18n::proc::pids(&name).is_empty()).then_some(()).ok_or_else(|| {
+                let app = self.title;
+                tf!("{app} не установился вовремя", "{app} did not finish installing in time", de: "{app} wurde nicht rechtzeitig fertig installiert")
+            })
         })
-    })
-}
-
-pub(crate) fn mx_uninstall() -> Result<(), String> {
-    if reg_dword(MX_STATE, MX_OURS) == Some(1) && let Some(exe) = mx_exe().filter(|p| p.is_file()) {
-        let update = exe.parent().and_then(|d| d.parent()).map(|d| d.join("Update.exe")).filter(|p| p.is_file());
-        let started = update.is_some_and(|u| winrust_common::launch::executable_args(&u, &["--uninstall", "--silent"]));
-        if !started || !wait(60, || !exe.is_file()) {
-            return Err(t!("Moon Explorer не удалён: удалите его в «Установленные приложения»", "Moon Explorer was not removed: remove it in Installed apps", de: "Moon Explorer wurde nicht entfernt: bitte unter „Installierte Apps“ entfernen").into());
-        }
     }
-    reg_del_tree(MX_STATE)
+
+    fn remove(&self) -> Result<(), String> {
+        if reg_dword(self.state, OURS) == Some(1) && let Some(exe) = self.path().filter(|p| p.is_file()) {
+            i18n::proc::kill_exe(&exe);
+            let uninstaller = (self.uninstaller)(&exe).filter(|p| p.is_file());
+            let started = uninstaller.is_some_and(|u| winrust_common::launch::executable_args(&u, self.uninstall));
+            if !started || !wait(60, || !exe.is_file()) {
+                let app = self.title;
+                return Err(tf!("{app} не удалён: удалите его в «Установленные приложения»", "{app} was not removed: remove it in Installed apps", de: "{app} wurde nicht entfernt: bitte unter „Installierte Apps“ entfernen"));
+            }
+        }
+        reg_del_tree(self.state)
+    }
 }
 
 /// Asks `done` twice a second for up to `seconds`.

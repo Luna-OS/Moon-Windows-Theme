@@ -121,7 +121,7 @@ unsafe fn tinted(g: *mut windows_sys::Win32::Graphics::GdiPlus::GpGraphics, r: w
             let mut br: *mut GpPathGradient = std::ptr::null_mut();
             GdipCreatePathGradientFromPath(path, &mut br);
             if !br.is_null() {
-                GdipSetPathGradientCenterColor(br, argb(color, 0.34));
+                GdipSetPathGradientCenterColor(br, argb(color, if style() == Style::Moon { 0.20 } else { 0.34 }));
                 let (edge, mut n) = (argb(color, 0.0), 1);
                 GdipSetPathGradientSurroundColorsWithCount(br, &edge, &mut n);
                 GdipFillPath(g, br as *mut GpBrush, path);
