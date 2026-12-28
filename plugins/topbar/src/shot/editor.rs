@@ -30,6 +30,7 @@ pub(crate) unsafe fn copy_image(file: &std::path::Path) -> bool {
 
 /// Opens a saved screenshot in the user's session via `--edit` (falls back to direct `edit`).
 pub(crate) unsafe fn open_editor(file: &std::path::Path) -> bool {
+    if crate::moon_snip::owns(file) { return crate::moon_snip::open(); }
     AllowSetForegroundWindow(u32::MAX);
     if winrust_common::proc::elevated() && winrust_common::launch::has_session_user_token() {
         let own = std::env::current_exe()

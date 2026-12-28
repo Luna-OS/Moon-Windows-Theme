@@ -7,7 +7,7 @@ use std::{
 use winrust_common::tf;
 
 use super::{manifest, swap};
-use manifest::{Manifest, VersionAction, sha256_hex, ver, version_action, verify};
+use manifest::{Manifest, VersionAction, sha256_hex, signed, unsigned, ver, version_action, verify};
 use swap::swap_all;
 
 /// Downloads a release artifact from `url` into `dst`.
@@ -100,8 +100,11 @@ pub(crate) fn place_own(me: &Path, dst: &Path, place_missing: &impl Fn(&Path, &P
 fn fetch_manifest(base: &str, work: &Path, key: &str, transport: &impl ReleaseTransport) -> Result<Manifest, String> {
     let (mt, ms) = (work.join("manifest.txt"), work.join("manifest.sig"));
     transport.fetch(&format!("{base}/latest/download/manifest.txt"), &mt)?;
-    transport.fetch(&format!("{base}/latest/download/manifest.sig"), &ms)?;
     let text = fs::read(&mt).map_err(|e| e.to_string())?;
+    if !signed(key) {
+        return unsigned(&text);
+    }
+    transport.fetch(&format!("{base}/latest/download/manifest.sig"), &ms)?;
     let sig = fs::read_to_string(&ms).map_err(|e| e.to_string())?;
     verify(&text, &sig, key)
 }
@@ -137,7 +140,7 @@ pub(crate) fn manual_update(
 
 /// Runs one signed-manifest release check and applies any outdated or companion targets;
 /// `allow_restore` permits rollback/same-version ONLY for an explicitly approved Stable restore.
-/// Ed25519 signature verification and per-file SHA-256 checks remain mandatory in all cases.
+/// Ed25519 signature verification (once the project has a key) and per-file SHA-256 checks remain mandatory in all cases.
 pub(crate) fn check_release_with_restore(
     cfg: &ReleaseConfig<'_>,
     allow_restore: bool,

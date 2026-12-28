@@ -51,9 +51,9 @@ pub(crate) fn lk_installed() -> bool {
 }
 
 /// Remembers what was there, one numbered key per value, then writes. The first memory of a value stays.
-struct Saved(Vec<(String, String)>);
+pub(super) struct Saved(Vec<(String, String)>);
 impl Saved {
-    fn read() -> Saved {
+    pub(super) fn read() -> Saved {
         let mut keys = i18n::reg::subkeys(LK_STATE);
         keys.sort();
         Saved(keys.iter().map(|k| {
@@ -74,10 +74,10 @@ impl Saved {
         }
         i18n::reg::set_value(key, name, ty, data).map_err(err)
     }
-    fn dword(&mut self, key: &str, name: &str, v: u32) -> Result<(), String> {
+    pub(super) fn dword(&mut self, key: &str, name: &str, v: u32) -> Result<(), String> {
         self.set(key, name, REG_DWORD, &v.to_le_bytes())
     }
-    fn text(&mut self, key: &str, name: &str, ty: u32, v: &str) -> Result<(), String> {
+    pub(super) fn text(&mut self, key: &str, name: &str, ty: u32, v: &str) -> Result<(), String> {
         self.set(key, name, ty, &v.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect::<Vec<_>>())
     }
     /// Newest first, everything back as it was.
@@ -153,6 +153,7 @@ pub(crate) fn lk_install() -> Result<(), String> {
     s.text(&desktop, "TileWallpaper", REG_SZ, "0")?;
     s.text(&desktop, "WallPaper", REG_SZ, &at(WALLPAPERS[0].0))?;
     refresh(&desktop);
+    soft("Windhawk", windhawk_off());
     Ok(())
 }
 

@@ -120,6 +120,11 @@ pub(crate) unsafe fn screenshot_notice(bar: HWND, window: bool) {
     }
 }
 
+/// Moon Snip took a picture: the same card as for the bar's own.
+pub(crate) unsafe fn moon_notice(bar: HWND) {
+    if let Some(p) = crate::moon_snip::last_shot() { notice(bar, &p.to_string_lossy(), String::new()); }
+}
+
 pub(crate) unsafe fn say(bar: HWND, msg: String) {
     KillTimer(bar, 2);
     if show_tip(msg, crate::barmon::left() + crate::barmon::width() / 2, false) {

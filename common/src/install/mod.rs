@@ -53,7 +53,7 @@ pub use transition::{
 };
 pub use transition::write_atomic;
 pub use updates::{
-    RELEASE_BASE, RELEASES_FIT_CPU, check_latest_unelevated, friendly_update_error,
+    RELEASE_BASE, RELEASES_FIT_CPU, RELEASES_SIGNED, check_latest_unelevated, friendly_update_error,
     is_fullscreen_or_busy, is_up_to_date, latest_stable_version, no_release_for_cpu,
     parse_apply_uri, parse_manifest_version, parse_ver, up_to_date,
 };
@@ -138,9 +138,9 @@ pub fn autoupdate_enabled() -> bool {
 }
 
 /// Whether the background watcher should only notify (ask before installing) instead of silently installing updates.
-/// Defaults to `false` so existing `Auto-update` behavior stays unchanged unless the user explicitly enables notify-only.
+/// Always so while releases are not signed (`RELEASES_SIGNED`). Otherwise defaults to `false` so existing `Auto-update` behavior stays unchanged unless the user explicitly enables notify-only.
 pub fn notify_only_enabled() -> bool {
-    crate::reg::get_dword(ARP_KEY, "AutoUpdateNotifyOnly") == Some(1)
+    !RELEASES_SIGNED || crate::reg::get_dword(ARP_KEY, "AutoUpdateNotifyOnly") == Some(1)
 }
 
 /// `%ProgramData%\MoonShell\update-state.txt` (world-readable status written by `MoonShell.exe autoupdate`).

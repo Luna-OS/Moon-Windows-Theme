@@ -10,6 +10,7 @@ use winrust_common::install::owned;
 mod put;
 mod search;
 mod session;
+mod settle;
 mod shell;
 mod sid;
 mod sweep;
@@ -19,7 +20,7 @@ mod topbar;
 mod trial;
 mod winreg;
 mod wintools_links;
-pub(crate) use {explorer::*, journal::*, look::*, moon::*, put::*, search::*, session::*, shell::*, sid::*, taskmgr::*, tools::*, topbar::*, trial::*, winreg::*};
+pub(crate) use {explorer::*, journal::*, look::*, moon::*, put::*, search::*, session::*, settle::*, shell::*, sid::*, taskmgr::*, tools::*, topbar::*, trial::*, winreg::*};
 
 /// True when a registry `add` or `delete` targets an Image File Execution Options (IFEO) key.
 pub(crate) fn is_ifeo_mutation(op: &str, key: &str) -> bool {

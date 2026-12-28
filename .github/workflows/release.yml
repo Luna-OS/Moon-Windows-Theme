@@ -1,20 +1,42 @@
-# Actions > release > Run workflow: builds and tests Moon Shell and publishes MoonShell.exe and Moon-Theme-Remover.exe
-# under the version in Cargo.toml.
+# Publishes MoonShell.exe and Moon-Theme-Remover.exe under the version in Cargo.toml, with the manifest the updater reads.
+# Runs by itself when main gets a version that has no release yet, or from Actions > release > Run workflow.
 name: release
 on:
+  push:
+    branches: [main]
+    paths: [Cargo.toml]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      new: ${{ steps.v.outputs.new }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          if gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[].tag_name' | grep -qxF "$version"; then
+            echo "$version is already published"
+          else
+            echo "new=$version" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: version
+    if: needs.version.outputs.new
     uses: ./.github/workflows/build.yml
     permissions:
       contents: read
 
   publish:
-    needs: build
+    needs: [version, build]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,7 +47,10 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.new }}
         run: |
-          version="v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
-          (cd dist && sha256sum *.exe > SHA256SUMS.txt)
-          gh release create "$version" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Moon Shell $version" --generate-notes
+          cd dist
+          sha256sum *.exe > SHA256SUMS.txt
+          # the plugins ride inside MoonShell.exe, so it is the only file the updater fetches
+          printf 'moonshell-manifest 1\nversion %s\n%s MoonShell.exe\n' "$VERSION" "$(sha256sum MoonShell.exe | cut -d' ' -f1)" > manifest.txt
+          gh release create "$VERSION" * --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Moon Shell $VERSION" --generate-notes

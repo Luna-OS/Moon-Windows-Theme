@@ -44,7 +44,7 @@ Falls einmal keine Leiste da ist: Strg+Alt+Entf → Task-Manager → Neuen Task 
 
 ## Updates
 
-Automatische Updates sind noch aus. Der Updater installiert nur signierte Versionen, und dafür braucht das Projekt erst einen eigenen Schlüssel (`moonshell-sign keygen`, der öffentliche Teil kommt in `update-key.pub`). Bis dahin: neue `MoonShell.exe` laden und **Aktualisieren** wählen.
+Moon Shell sieht jede Stunde nach, ob es eine neue Version gibt, und meldet sich dann mit einem Hinweis. Installiert wird erst, wenn du zustimmst; die Datei kommt aus den Releases dieses Projekts und wird mit ihrer Prüfsumme verglichen. Von Hand geht es in den Moon-Einstellungen unter **Updates** oder unten im Installer-Fenster. Ganz ohne Nachfrage aktualisiert der Updater erst, wenn die Versionen signiert sind (`moonshell-sign keygen`, der öffentliche Teil kommt in `update-key.pub`).
 
 ## Farben
 

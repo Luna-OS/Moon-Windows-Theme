@@ -133,15 +133,6 @@ fn widget_install(src: &Path) {
     let _ = winrust_common::launch::program(&exe.to_string_lossy());
 }
 
-/// The Moon bar is clear and its buttons stand on glass tiles. Written once, before the user has chosen anything.
-fn seed_moon_bar() {
-    let file = program_data().join(r"MoonShell\bar-opacity.txt");
-    if !file.exists() {
-        let _ = file.parent().map(fs::create_dir_all);
-        soft("bar-opacity.txt", fs::write(file, "0").map_err(|e| e.to_string()));
-    }
-}
-
 pub(crate) fn bar_install() -> Result<(), String> {
     with_payload(&["topbar.exe", "rs-du.exe", "reshell.exe", "oxid-settings.exe", "view-bar-spotify.exe", "rusty-lyrics.exe"], |d| {
         fs::create_dir_all(bar_dir()).map_err(|e| e.to_string())?;
@@ -149,7 +140,6 @@ pub(crate) fn bar_install() -> Result<(), String> {
         put(&d.join("oxid-settings.exe"), &bar_dir().join("oxid-settings.exe"))?;
         widget_install(&d.join("view-bar-spotify.exe"));
         let dst = bar_dir().join("topbar.exe");
-        if !dst.is_file() { seed_moon_bar(); }
         let _ = run("taskkill", &["/f", "/im", "topbar.exe"]);
         put(&d.join("topbar.exe"), &dst)?;
         fs::create_dir_all(tm_dir()).map_err(|e| e.to_string())?;
@@ -181,6 +171,7 @@ pub(crate) fn bar_install() -> Result<(), String> {
             }
         }
         soft(t!("профиль PowerShell не записан", "PowerShell profile was not written", ar: "لم يُكتب ملف تعريف PowerShell", ja: "PowerShell プロファイルを書き込めませんでした", pt: "o perfil do PowerShell não foi gravado", zh: "PowerShell 配置文件未写入", es: "no se escribió el perfil de PowerShell", de: "Das PowerShell-Profil wurde nicht geschrieben", fr: "le profil PowerShell n’a pas été écrit", tr: "PowerShell profili yazılamadı", tw: "未寫入 PowerShell 設定檔", uk: "профіль PowerShell не записано", pl: "nie zapisano profilu PowerShell"), profile_install()); // a shell nicety, must not fail the bar install
+        settle();
         Ok(())
     })
 }

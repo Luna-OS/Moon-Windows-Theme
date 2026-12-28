@@ -15,17 +15,6 @@ fn pack_appbar_msg_matches_wire_parser() {
 }
 
 #[test]
-fn clamp_queried_rect_handles_all_edges_negative_coords_and_insane_offsets() {
-    let mon = [-1920, 0, 0, 1080];
-    assert_eq!(clamp_queried_rect(mon, workarea::Edge::Top, 48, [-1920, 30, 0, 78]), [-1920, 30, 0, 78]);
-    assert_eq!(clamp_queried_rect(mon, workarea::Edge::Top, 48, [-1920, 600, 0, 648]), [-1920, 0, 0, 48]);
-    assert_eq!(clamp_queried_rect(mon, workarea::Edge::Bottom, 48, [-1920, 1000, 0, 1048]), [-1920, 1000, 0, 1048]);
-    assert_eq!(clamp_queried_rect(mon, workarea::Edge::Bottom, 48, [-1920, 200, 0, 248]), [-1920, 1032, 0, 1080]);
-    assert_eq!(clamp_queried_rect(mon, workarea::Edge::Left, 60, [-1880, 0, -1820, 1080]), [-1880, 0, -1820, 1080]);
-    assert_eq!(clamp_queried_rect(mon, workarea::Edge::Right, 60, [-100, 0, -40, 1080]), [-100, 0, -40, 1080]);
-}
-
-#[test]
 fn slots_track_bars_and_reset_when_explorer_restarts() {
     let mut s = Slots::default();
     let m1 = [0, 0, 1920, 1080];

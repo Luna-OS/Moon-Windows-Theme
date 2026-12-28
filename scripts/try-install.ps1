@@ -36,6 +36,10 @@ Start-Sleep 5; Shot '1-installer'
 (New-Object -ComObject Shell.Application).MinimizeAll() # the runner's own console
 Stop-Process $w -Force
 
+# what the first Moon Shell left behind: its bar was 85 % opaque
+New-Item -ItemType Directory -Force "$env:ProgramData\MoonShell" | Out-Null
+[System.IO.File]::WriteAllText("$env:ProgramData\MoonShell\bar-opacity.txt", '85')
+
 $code = Invoke-MoonShell 'install', 'topbar', 'moon-look', 'moon-explorer', 'moon-snip', 'rust-search', 'rust-settings', '--yes'
 if ($code) { $bad += "install ended with $code" }
 Get-Content "$env:ProgramData\plugin-launcher\install.log" -ErrorAction SilentlyContinue | Write-Host
@@ -44,6 +48,33 @@ foreach ($n in 'topbar', 'reshell') { if (-not (Get-Process $n -ErrorAction Sile
 if (-not (Test-Path "$env:LOCALAPPDATA\moon-explorer\current\moon-explorer.exe")) { $bad += 'Moon Explorer is not installed' }
 if (-not (Test-Path "$env:LOCALAPPDATA\Moon Snip\moon-snip.exe")) { $bad += 'Moon Snip is not installed' }
 if ((& $wallpaper) -notlike '*moon-night.jpg') { $bad += "wallpaper: $(& $wallpaper)" }
+$opacity = (Get-Content "$env:ProgramData\MoonShell\bar-opacity.txt" -Raw).Trim()
+if ($opacity -ne '0') { $bad += "the bar is still $opacity % opaque" }
+if ((Get-ItemProperty 'HKCU:\Control Panel\Keyboard').PrintScreenKeyForSnippingEnabled -ne 0) { $bad += 'PrtSc still opens the Snipping Tool' }
+if (Get-AppxPackage Microsoft.ScreenSketch) { $bad += 'the Snipping Tool is still there' }
+# a new picture in Moon Snip's history comes up on the bar
+$history = "$env:APPDATA\de.moonsnip.app\history"
+New-Item -ItemType Directory -Force $history | Out-Null
+Start-Sleep 11
+Copy-Item "$Out\2-desktop.png" "$history\$(Get-Date -Format 'yyyyMMdd-HHmmss')-000.png"
+Start-Sleep 3; Shot '2-moon-snip-card'
+# the bar at the top beside another program's strip of the same height, as a bar that was killed leaves one: a maximized window
+# starts right under ours
+Add-Type 'using System; using System.Runtime.InteropServices; public static class Strip { [StructLayout(LayoutKind.Sequential)] public struct R { public int l, t, r, b; } [StructLayout(LayoutKind.Sequential)] public struct D { public int size; public IntPtr h; public uint msg, edge; public R rc; public IntPtr p; } [DllImport("shell32.dll")] public static extern IntPtr SHAppBarMessage(uint m, ref D d); [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint b, ref R r, uint f); public static void Take(IntPtr h, int w, int high) { var d = new D(); d.size = Marshal.SizeOf(d); d.h = h; d.msg = 0x8123; SHAppBarMessage(0, ref d); d.edge = 1; d.rc.r = w; d.rc.b = high; SHAppBarMessage(2, ref d); SHAppBarMessage(3, ref d); } public static void Leave(IntPtr h) { var d = new D(); d.size = Marshal.SizeOf(d); d.h = h; SHAppBarMessage(1, ref d); } public static int Top() { var r = new R(); SystemParametersInfo(48, 0, ref r, 0); return r.t; } }'
+Get-Process topbar | Stop-Process -Force
+$form = New-Object System.Windows.Forms.Form
+[Strip]::Take($form.Handle, [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width, 48)
+[System.IO.File]::WriteAllText("$env:ProgramData\MoonShell\side.txt", 'top')
+Start-ScheduledTask topbar; Start-Sleep 8
+$top = [Strip]::Top()
+$n = Start-Process notepad -WindowStyle Maximized -PassThru; Start-Sleep 3; Shot '2-top-maximized'
+Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
+Write-Host "work area starts at $top"
+if ($top -ne 48) { $bad += "the work area starts at $top, not under the bar" }
+[Strip]::Leave($form.Handle); $form.Dispose()
+Get-Process topbar | Stop-Process -Force
+[System.IO.File]::WriteAllText("$env:ProgramData\MoonShell\side.txt", 'bottom')
+Start-ScheduledTask topbar; Start-Sleep 6
 # a message to one of our windows
 function Post([string]$Class, [uint32]$Msg, [int]$W) {
     $h = [Keys]::FindWindow($Class, [NullString]::Value)

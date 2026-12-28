@@ -7,7 +7,10 @@ use winrust_common::{moon_explorer, moon_snip};
 struct App {
     title: &'static str,
     state: &'static str,
+    /// Where its installer puts it, under the user's `%LOCALAPPDATA%`.
     exe: fn(&Path) -> PathBuf,
+    /// Where it already is, when that is somewhere else.
+    find: fn() -> Option<PathBuf>,
     /// Downloads its installer into the folder.
     fetch: fn(&Path) -> Result<PathBuf, String>,
     /// Written as they are, without quotes: an NSIS installer does not know `"/S"`.
@@ -23,6 +26,7 @@ const EXPLORER: App = App {
     title: "Moon Explorer",
     state: r"HKLM\SOFTWARE\plugin-launcher\moon-explorer",
     exe: moon_explorer::exe_in,
+    find: || None,
     fetch: |dir| {
         let setup = dir.join(moon_explorer::SETUP);
         crate::update::download(&format!("{}/{}", moon_explorer::DOWNLOADS, moon_explorer::SETUP), &setup).map(|()| setup)
@@ -36,6 +40,10 @@ const SNIP: App = App {
     title: "Moon Snip",
     state: r"HKLM\SOFTWARE\plugin-launcher\moon-snip",
     exe: moon_snip::exe_in,
+    find: || {
+        let sid = &init().ok()?.sid;
+        moon_snip::find(user_local_appdata().as_deref(), |k, n| reg_str(&i18n::reg::for_user(k, sid), n))
+    },
     fetch: |dir| {
         let (release, setup) = (dir.join("release.json"), dir.join("moon-snip-setup.exe"));
         crate::update::download(moon_snip::RELEASE_API, &release)?;
@@ -65,13 +73,24 @@ pub(crate) fn sn_install() -> Result<(), String> {
     if let Some(exe) = SNIP.path().filter(|_| i18n::proc::pids(moon_snip::EXE).is_empty()) {
         let _ = winrust_common::launch::executable_args(&exe, &["--hidden"]);
     }
+    soft("Snipping Tool", snipping_off(SNIP.state));
     Ok(())
 }
-pub(crate) fn sn_uninstall() -> Result<(), String> { SNIP.remove() }
+pub(crate) fn sn_uninstall() -> Result<(), String> {
+    soft("Snipping Tool", snipping_back(SNIP.state));
+    SNIP.remove()
+}
+
+/// What stands in the way of the installed parts goes, also after an update that only swapped files.
+pub(crate) fn settle() {
+    if sn_installed() { soft("Snipping Tool", snipping_off(SNIP.state)); }
+    if lk_installed() { soft("Windhawk", windhawk_off()); }
+}
 
 impl App {
     fn path(&self) -> Option<PathBuf> {
-        user_local_appdata().map(|d| (self.exe)(&d))
+        let usual = user_local_appdata().map(|d| (self.exe)(&d));
+        if usual.as_ref().is_some_and(|p| p.is_file()) { usual } else { (self.find)().or(usual) }
     }
 
     fn installed(&self) -> bool {

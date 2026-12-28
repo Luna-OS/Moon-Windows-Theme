@@ -1,5 +1,5 @@
 //! Taskbar placement, sizing, opacity, auto-hide, and Alt+Tab monitor preferences.
-use super::{CachedU8, Flag, Style, bar_style, windows_looks};
+use super::{CachedU8, Flag, Style, bar_style, read_file, windows_looks, write_file};
 use std::io;
 
 pub const OPACITIES: [u8; 6] = [100, 85, 70, 55, 40, 0];
@@ -192,6 +192,18 @@ pub fn bar_opacity() -> u8 {
     OPACITY.get(|s| s.and_then(|s| s.trim().parse::<u8>().ok()).map_or(100, |v| v.min(100)))
 }
 
+/// The Moon bar is clear and its buttons stand on glass tiles. The first Moon Shell wrote 85 % where nobody had chosen anything:
+/// that, or no value at all, becomes 0, once. What the user picks afterwards stays.
+pub fn clear_bar_once() {
+    const DONE: &str = "bar-clear.txt";
+    if read_file(DONE).is_some() || write_file(DONE, "1").is_err() { return; }
+    if clears(read_file("bar-opacity.txt").as_deref()) { let _ = try_set_bar_opacity(0); }
+}
+
+fn clears(saved: Option<&str>) -> bool {
+    saved.is_none_or(|s| matches!(s.trim(), "" | "85"))
+}
+
 pub fn try_set_bar_opacity(v: u8) -> io::Result<()> {
     let v = v.min(100);
     OPACITY.set(v, &v.to_string())?;
@@ -276,6 +288,12 @@ pub(super) fn clear_tray_all() {
 #[cfg(test)]
 mod side_tests {
     use super::*;
+
+    #[test]
+    fn only_the_first_moon_shells_own_opacity_is_cleared() {
+        assert!(clears(None) && clears(Some("85\n")) && clears(Some("")));
+        assert!(!clears(Some("100")) && !clears(Some("55")) && !clears(Some("0")));
+    }
 
     #[test]
     fn tiling_is_at_the_top_until_an_edge_is_chosen() {

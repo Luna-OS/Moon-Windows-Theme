@@ -81,15 +81,15 @@ pub(super) unsafe fn place(hwnd: HWND) {
 }
 
 /// Legacy `SHAppBarMessage` positioning (used when WinSnap is off or Explorer rejects direct registration).
+/// The bar always stands at the very edge, so its strip is counted from there. Explorer is not asked for a place: it moves the
+/// strip past every other one it knows on that edge (its own hidden taskbar, a bar that was killed), and maximized windows then
+/// left a second bar's height free.
 unsafe fn legacy_appbar(hwnd: HWND, mon: [i32; 4], edge: workarea::Edge, strip: i32) -> [i32; 4] {
     let r = explorer_appbar::edge_rect(mon, edge, strip);
     let mut ab = APPBARDATA { cbSize: size_of::<APPBARDATA>() as u32, hWnd: hwnd, uEdge: explorer_appbar::edge_code(edge), rc: RECT { left: r[0], top: r[1], right: r[2], bottom: r[3] }, ..zeroed() };
-    SHAppBarMessage(ABM_QUERYPOS, &mut ab);
-    let c = explorer_appbar::clamp_queried_rect(mon, edge, strip, [ab.rc.left, ab.rc.top, ab.rc.right, ab.rc.bottom]);
-    ab.rc = RECT { left: c[0], top: c[1], right: c[2], bottom: c[3] };
-    let ab_key = (ab.uEdge, c[0], c[1], c[2], c[3]);
+    let ab_key = (ab.uEdge, r[0], r[1], r[2], r[3]);
     if LAST_APPBAR.replace(ab_key) != ab_key { SHAppBarMessage(ABM_SETPOS, &mut ab); }
-    explorer_appbar::work_excluding_bar(mon, edge, c)
+    explorer_appbar::work_excluding_bar(mon, edge, r)
 }
 
 /// Base work area on `mon` with only MoonShell's own bar strip subtracted (before third-party AppBars).
@@ -138,13 +138,6 @@ pub(crate) unsafe fn mac_glass(hwnd: HWND) {
         let none = 0xFFFF_FFFFu32; // DWMWA_COLOR_DEFAULT
         DwmSetWindowAttribute(hwnd, 34, &none as *const u32 as _, 4);
     }
-}
-
-/// How far from its screen edge the bar may sit after ABM_QUERYPOS (room left for other appbars). Explorer sometimes answers
-/// with a far-off edge (a stale or huge appbar entry), and the work area then shrank to half the screen (#106): past a
-/// quarter of the screen, or off it, the bar goes back to the edge.
-pub(super) fn sane_edge(offset: i32, size: i32) -> i32 {
-    if (0..=size / 4).contains(&offset) { offset } else { 0 }
 }
 
 pub(super) unsafe fn set_work_area(mut want: RECT) {

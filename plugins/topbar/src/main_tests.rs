@@ -466,13 +466,6 @@ mod bar_tests {
         assert_eq!(super::magnet(r, &[130, 0], &[80], 14), (0, 0)); // nothing close enough
     }
 
-    #[test]
-    fn a_far_off_appbar_edge_goes_back_to_the_screen_edge() {
-        assert_eq!(super::sane_edge(48, 1080), 48); // another bar below ours: stack above it
-        assert_eq!(super::sane_edge(540, 1080), 0); // half the screen (#106)
-        assert_eq!(super::sane_edge(-20, 1080), 0);
-    }
-
     /// The clock cell is measured from the time and the date in the bar's own fonts, so the air around the block is the
     /// same in every language, and the date of a locale still fits (no ellipsis, no clipped slash).
     #[test]

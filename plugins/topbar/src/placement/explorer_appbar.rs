@@ -80,17 +80,6 @@ pub(crate) fn edge_rect([mx, my, mr, mb]: [i32; 4], edge: workarea::Edge, strip:
     }
 }
 
-/// Applies `sane_edge` clamping to Explorer's `ABM_QUERYPOS` reply and restores exact `strip` thickness.
-pub(crate) fn clamp_queried_rect([mx, my, mr, mb]: [i32; 4], edge: workarea::Edge, strip: i32, q: [i32; 4]) -> [i32; 4] {
-    let (cx, cy, s) = ((mr - mx).max(0), (mb - my).max(0), strip.max(0));
-    match edge {
-        workarea::Edge::Left => { let l = mx + sane_edge(q[0] - mx, cx); [l, my, (l + s).min(mr), mb] }
-        workarea::Edge::Right => { let r = mr - sane_edge(mr - q[2], cx); [(r - s).max(mx), my, r, mb] }
-        workarea::Edge::Top => { let t = my + sane_edge(q[1] - my, cy); [mx, t, mr, (t + s).min(mb)] }
-        workarea::Edge::Bottom => { let b = mb - sane_edge(mb - q[3], cy); [mx, (b - s).max(my), mr, b] }
-    }
-}
-
 /// Packs `APPBARMSGDATAV2` in native pointer-width layout (0x40 bytes on 64-bit, 0x38 bytes on 32-bit).
 pub(crate) fn pack_appbar_msg(hwnd: u32, callback: u32, edge: u32, rc: [i32; 4], message: u32, shared: usize, pid: u32) -> Vec<u8> {
     let mut d = vec![0u8; if size_of::<usize>() >= 8 { 0x40 } else { 0x38 }];
@@ -211,20 +200,19 @@ pub(crate) unsafe fn sync_bar(hwnd: HWND, callback: u32, mon: [i32; 4], edge: wo
     let tray = live_tray()?;
     if !ensure_registered(tray, hwnd, callback, mon) { return None; }
     let code = edge_code(edge);
-    let queried = send_with_shared(tray, hwnd, callback, code, edge_rect(mon, edge, strip), ABM_QUERYPOS)?;
-    let want = clamp_queried_rect(mon, edge, strip, queried);
+    let want = edge_rect(mon, edge, strip);
     if SLOTS.with_borrow(|s| s.last_pos(hwnd as isize)) == Some((code, want)) {
         SLOTS.with_borrow_mut(|s| s.set_pos(hwnd as isize, mon, (code, want)));
         return Some(want);
     }
-    let Some(applied) = send_with_shared(tray, hwnd, callback, code, want, ABM_SETPOS) else {
+    // an answer further in than the bar stands would leave a free strip under it: then the bar sees to the work area itself
+    if send_with_shared(tray, hwnd, callback, code, want, ABM_SETPOS) != Some(want) {
         let _ = send_simple(tray, hwnd, 0, ABM_REMOVE);
         SLOTS.with_borrow_mut(|s| { s.remove(hwnd as isize); });
         return None;
-    };
-    let final_rc = clamp_queried_rect(mon, edge, strip, applied);
-    SLOTS.with_borrow_mut(|s| s.set_pos(hwnd as isize, mon, (code, final_rc)));
-    Some(final_rc)
+    }
+    SLOTS.with_borrow_mut(|s| s.set_pos(hwnd as isize, mon, (code, want)));
+    Some(want)
 }
 
 /// Unregisters `hwnd` directly from Explorer if tracked. Returns `true` if `hwnd` was managed by Explorer.

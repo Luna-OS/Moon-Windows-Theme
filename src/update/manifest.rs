@@ -62,13 +62,23 @@ pub(crate) fn sha256_hex(data: &[u8]) -> String {
     hex(&Sha256::digest(data))
 }
 
+/// Whether `update-key.pub` holds a key yet. Until then the manifest is trusted as far as the HTTPS address it came from.
+pub(crate) fn signed(key_hex: &str) -> bool {
+    key_hex.trim() != "none"
+}
+
+/// The manifest of a project without a key.
+pub(crate) fn unsigned(text: &[u8]) -> Result<Manifest, String> {
+    parse(std::str::from_utf8(text).map_err(|_| "manifest is not UTF-8")?)
+}
+
 /// Signature first, then the contents: nothing from an unsigned file is looked at.
 pub(crate) fn verify(text: &[u8], sig_hex: &str, key_hex: &str) -> Result<Manifest, String> {
     let key: [u8; 32] = unhex(key_hex.trim()).and_then(|k| k.try_into().ok()).ok_or("bad public key")?;
     let key = VerifyingKey::from_bytes(&key).map_err(|_| "bad public key")?;
     let sig: [u8; 64] = unhex(sig_hex.trim()).and_then(|s| s.try_into().ok()).ok_or("bad signature format")?;
     key.verify(text, &Signature::from_bytes(&sig)).map_err(|_| "signature does not match: the release was not signed by the owner")?;
-    parse(std::str::from_utf8(text).map_err(|_| "manifest is not UTF-8")?)
+    unsigned(text)
 }
 
 /// A name ends up in a path and a URL: plain file names only.
@@ -115,6 +125,14 @@ mod tests {
         assert_eq!(m.files.len(), 2);
         assert_eq!(m.files[1].1, "Task manager.exe");
         assert_eq!(sha256_hex(b""), m.files[0].0);
+    }
+
+    #[test]
+    fn without_a_key_the_contents_are_still_checked() {
+        assert!(super::signed(&"ab".repeat(32)) && super::signed("") && !super::signed("none\n"));
+        assert_eq!(unsigned(GOOD.as_bytes()).unwrap().files.len(), 2);
+        assert!(unsigned(b"<html>").is_err());
+        assert!(verify(GOOD.as_bytes(), "", "none").is_err(), "a signature is never skipped here");
     }
 
     #[test]

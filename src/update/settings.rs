@@ -65,6 +65,9 @@ pub(super) fn check(work: &Path, approved: Option<&str>) -> Result<String, Strin
     if !i18n::install::RELEASES_FIT_CPU {
         return Ok(i18n::install::no_release_for_cpu()); // not an error: the scheduled run still applies this build's own payload
     }
+    if approved.is_none() && !i18n::install::RELEASES_SIGNED {
+        return Ok(t!("обновление ставится только с вашего согласия", "an update is installed only when you say so", de: "ein Update wird nur installiert, wenn du zustimmst").into());
+    }
     let running = env::current_exe().ok().and_then(|p| p.canonicalize().ok()).zip(self_exe().canonicalize().ok());
     let running_own = if running.is_some_and(|(running, own)| running == own) {
         ver(current())
@@ -101,6 +104,9 @@ pub(crate) fn updater_sync() {
 
 /// Switches between silent auto-install (default) and notify-only (popup with Not now / Update now).
 pub(crate) fn set_notify_only(on: bool) -> Result<String, String> {
+    if !on && !i18n::install::RELEASES_SIGNED {
+        return Err(t!("Выпуски ещё не подписаны: MoonShell всегда спрашивает перед обновлением.", "Releases are not signed yet: MoonShell always asks before it updates.", de: "Die Versionen sind noch nicht signiert: MoonShell fragt vor jedem Update.").into());
+    }
     run("reg", &["add", ARP, "/v", "AutoUpdateNotifyOnly", "/t", "REG_DWORD", "/d", if on { "1" } else { "0" }, "/f"])?;
     let msg = if on {
         t!("уведомления перед установкой включены", "notify before installing enabled", ar: "الإعلام قبل التثبيت مفعّل", ja: "インストール前の通知を有効にしました", pt: "notificação antes de instalar ativada", zh: "已启用安装前通知", es: "aviso antes de instalar activado", de: "Benachrichtigung vor der Installation aktiviert", fr: "notification avant installation activée", tr: "yüklemeden önce bildirim etkin", tw: "已啟用安裝前通知", ko: "설치 전 알림 사용", uk: "сповіщення перед встановленням увімкнено", pl: "włączono powiadamianie przed instalacją").to_string()

@@ -219,6 +219,7 @@ pub(super) fn from_self(work: &Path) -> Result<String, String> {
         || dev_channel::write_plugin_markers_in(&home(), &own, &marker),
     )?;
     sync_arp_version(&own);
+    crate::install::settle();
     Ok(msg)
 }
 
