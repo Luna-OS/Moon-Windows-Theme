@@ -18,8 +18,11 @@ function Shot([string]$Name) {
     Write-Host "shot: $Name ($($b.Width)x$($b.Height))"
 }
 function Invoke-MoonShell([string[]]$A) {
-    $p = Start-Process $exe $A -PassThru -Wait -RedirectStandardOutput "$Out\cli.txt" -RedirectStandardError "$Out\cli-err.txt"
-    Get-Content "$Out\cli.txt", "$Out\cli-err.txt" | Write-Host
+    # not -Wait: it also waits for the programs the installer leaves running, the taskbar among them
+    $p = Start-Process $exe $A -PassThru -RedirectStandardOutput "$Out\cli.txt" -RedirectStandardError "$Out\cli-err.txt"
+    $null = $p.Handle # without it Windows PowerShell forgets the exit code
+    if (-not $p.WaitForExit(300000)) { Write-Host 'still running after 5 minutes'; Shot 'stuck'; $p.Kill(); return 99 }
+    Get-Content "$Out\cli.txt", "$Out\cli-err.txt" -ErrorAction SilentlyContinue | Write-Host
     $p.ExitCode
 }
 $wallpaper = { (Get-ItemProperty 'HKCU:\Control Panel\Desktop').WallPaper }
