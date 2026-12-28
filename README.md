@@ -22,7 +22,7 @@ WinRust und Moon Shell benutzen dieselben Ordner und Tastenkürzel. Ist WinRust 
 | Teil | Was es macht |
 | --- | --- |
 | **Moon Look** | Moon-Hintergrund, Dunkelmodus, lila Akzent, Ordnersymbole und Sounds für Windows selbst |
-| **Taskleiste** | Schwebende Leiste mit Sternen, Mondsichel als Start, eigenes Startmenü, Schnelleinstellungen |
+| **Taskleiste** | Durchsichtige Leiste, jede App auf ihrer Glas-Kachel, Mondsichel als Start, eigenes Startmenü, Schnelleinstellungen |
 | **Moon Explorer** | Der Dateimanager. Fehlt er, lädt der Installer ihn von GitHub |
 | **Explorer-Ersatz** | Eigener Desktop, der Windows-Explorer läuft nicht mehr als Shell (nicht vorausgewählt) |
 | **Suche** | Dateisuche über alle NTFS-Laufwerke mit Alt+Leertaste |

@@ -83,9 +83,15 @@ pub(crate) fn replaces_nothing(name: &str) -> bool {
     matches!(name, "wiztree" | "photoview" | "rust-settings")
 }
 
-/// What the window has picked when it opens: what is installed, and on a system without MoonShell the tools that replace nothing.
+/// The parts that make Moon Shell what it is. What they change in Windows comes back on uninstall, and the window asks first.
+fn core(name: &str) -> bool {
+    matches!(name, "topbar" | "moon-look" | "moon-explorer" | "rust-search" | "rtaskmgr-win32" | "rust-shortcuts")
+}
+
+/// What the window has picked when it opens: what is installed, and on a system without MoonShell its core and the tools that
+/// replace nothing.
 pub(crate) fn preselected(name: &str, installed: bool, fresh: bool) -> bool {
-    installed || (fresh && replaces_nothing(name))
+    installed || (fresh && (core(name) || replaces_nothing(name)))
 }
 
 #[cfg(test)]
@@ -144,12 +150,12 @@ mod tests {
     }
 
     #[test]
-    fn window_starts_as_the_system_is_and_a_fresh_one_with_harmless_tools() {
-        for name in ["rust-search", "rtaskmgr-win32", "topbar", RUST_EXPLORER, "debloat", "purge", "future-plugin"] {
+    fn window_starts_as_the_system_is_and_a_fresh_one_with_the_core() {
+        for name in [RUST_EXPLORER, "wintools", "debloat", "purge", "future-plugin"] {
             assert!(!preselected(name, false, true), "{name}");
             assert!(preselected(name, true, false), "{name}");
         }
-        for name in ["wiztree", "photoview", "rust-settings"] {
+        for name in ["wiztree", "photoview", "rust-settings", "topbar", "moon-look", "moon-explorer", "rust-search", "rtaskmgr-win32"] {
             assert!(preselected(name, false, true), "{name}");
             assert!(!preselected(name, false, false), "{name}"); // removed on purpose earlier: not picked again
         }

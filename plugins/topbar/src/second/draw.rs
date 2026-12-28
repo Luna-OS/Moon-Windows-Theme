@@ -52,6 +52,7 @@ pub(super) unsafe fn paint(hwnd: HWND) {
     }
     winrust_common::dwrite::begin_text_frame(dc, cr.right, cr.bottom);
     let bg = if per_pixel { take_background(bits, cr.right, cr.bottom) } else { Vec::new() };
+    if crate::paint::tiles::wanted(alpha) && !bits.is_null() { crate::paint::tiles::begin(dc, bits, cr, bg.clone(), alpha); }
 
     fades::with(hwnd, || if vert() {
         vertical::paint_vert(hwnd, dc, cr, [f_txt, f_small, f_glyph, f_bold]);
@@ -95,7 +96,7 @@ unsafe fn paint_horiz(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4], alpha: u
             } else if act {
                 fill(dc, r, i18n::style::active_tile(), rad);
             } else {
-                let rest = if labeled { mix(pal().bg, pal().text, 0.05) } else { pal().bg };
+                let rest = if crate::paint::tiles::on(dc) { crate::paint::tiles::rest() } else if labeled { mix(pal().bg, pal().text, 0.05) } else { pal().bg };
                 if rest != pal().bg {
                     fill(dc, r, rest, rad);
                 }
@@ -136,6 +137,10 @@ unsafe fn paint_horiz(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4], alpha: u
         search::paint(dc, RECT { left, top, right: left + len, bottom: bot }, hot == SEARCH, f_glyph);
     }
 
+    if (side.tray || side.clock) && crate::paint::tiles::on(dc) {
+        let from = if side.tray { side.tray_x(cr.right, 0) } else { cr.right - side.clock_w } - sc(4);
+        fill(dc, RECT { left: from, top, right: cr.right - sc(4), bottom: bot }, crate::paint::tiles::rest(), sc(12));
+    }
     if side.tray {
         let cell = |k: usize| {
             let left = side.tray_x(cr.right, k);

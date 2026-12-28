@@ -133,15 +133,12 @@ fn widget_install(src: &Path) {
     let _ = winrust_common::launch::program(&exe.to_string_lossy());
 }
 
-/// The Moon bar floats and lets a little of the desktop through. Written once, before the user has chosen anything.
+/// The Moon bar is clear and its buttons stand on glass tiles. Written once, before the user has chosen anything.
 fn seed_moon_bar() {
-    let put_new = |p: PathBuf, text: &str| if !p.exists() {
-        let _ = p.parent().map(fs::create_dir_all);
-        let _ = fs::write(p, text);
-    };
-    put_new(program_data().join(r"MoonShell\bar-opacity.txt"), "85");
-    if let Some(d) = user_roaming_appdata() {
-        winrust_common::launch::as_user(|| put_new(d.join("topbar-float-dock.txt"), "1"));
+    let file = program_data().join(r"MoonShell\bar-opacity.txt");
+    if !file.exists() {
+        let _ = file.parent().map(fs::create_dir_all);
+        soft("bar-opacity.txt", fs::write(file, "0").map_err(|e| e.to_string()));
     }
 }
 

@@ -69,3 +69,23 @@ jobs:
           if ($errors) { $errors | Out-String | Write-Host; exit 1 }
       - name: Clippy and tests
         run: powershell -ExecutionPolicy Bypass -File scripts\check.ps1
+
+  # a real install on the throwaway runner: pictures of the bar, Start and Settings, then everything removed again
+  try:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: MoonShell
+          path: dist
+      - name: Install, look, remove
+        shell: powershell
+        run: scripts\try-install.ps1 dist shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots

@@ -13,6 +13,7 @@ mod side_clock;
 mod side_clock_rot;
 mod strip;
 mod surface;
+pub(crate) mod tiles;
 mod vertical;
 mod win7;
 #[cfg(test)]

@@ -19,7 +19,7 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
     let (dc, bits) = FRAME.with(|slot| frame_buffer(slot, wdc, cr.right, h, dib));
     if dc.is_null() { EndPaint(hwnd, &ps); return; }
     // Keep the other pixels and the animation timers from the last full frame.
-    if previous == FRAME.get().bmp && !vert() && layer_matches(hwnd, style().glass() || per_pixel) && super::strip::repaint(hwnd, wdc, dc, bits, cr, ps.rcPaint, alpha) { EndPaint(hwnd, &ps); return; }
+    if previous == FRAME.get().bmp && !vert() && !tiles::wanted(alpha) && layer_matches(hwnd, style().glass() || per_pixel) && super::strip::repaint(hwnd, wdc, dc, bits, cr, ps.rcPaint, alpha) { EndPaint(hwnd, &ps); return; }
     BUSY.set(false); super::strip::note_frame(cr, alpha);
     if style().glass() && !bits.is_null() {
         std::slice::from_raw_parts_mut(bits, (cr.right * h) as usize).fill(0);
@@ -36,6 +36,7 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
         // the background (gradient, facets, hairlines) is the same every frame: drawn once per size / style, then copied
         BitBlt(dc, 0, 0, cr.right, h, bg_layer(wdc, cr), 0, 0, SRCCOPY);
         if per_pixel { bg = take_background(bits, cr.right, h); }
+        if tiles::wanted(alpha) && !bits.is_null() { tiles::begin(dc, bits, cr, bg.clone(), alpha); }
     }
     let _pm = winrust_common::dwrite::premultiplied_scope(!style().glass() && alpha < 255);
     SetBkMode(dc, TRANSPARENT as i32);
@@ -72,6 +73,7 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
     let win98 = style() == i18n::style::Style::Win98;
     let mark_gap = bar_mark_gap();
 
+    rest_tiles(dc, &l, cell);
     paint_lead(dc, &l, hot, f_glyph, cell);
 
     // Start, pinned apps, open windows (center)
@@ -102,8 +104,10 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
             let att = !act && flash_phase() && flashing_in(&b.wins); // flashing: blinks until it is activated (#129)
             let (th, ta, tp) = (if lifted { 1.0 } else { hv(i as i32, hot == i as i32) }, hv(2000 + i as i32, act), press_t(i as i32));
             if th > 0.01 || ta > 0.01 || tp > 0.0 {
-                let base = if labeled { mix(pal().bg, pal().text, 0.05) } else { pal().bg };
+                let base = if tiles::on(dc) { tiles::rest() } else if labeled { mix(pal().bg, pal().text, 0.05) } else { pal().bg };
                 fill(dc, r, mix(mix(mix(base, pal().hover, th), active_bg, ta), pal().accent, 0.5 * tp), rad);
+            } else if tiles::on(dc) {
+                fill(dc, r, tiles::rest(), rad);
             } else if labeled || win98 || ((win7_aero() || style() == i18n::style::Style::Moon) && !b.wins.is_empty()) {
                 // 98 buttons are always raised; 7 and Moon put a tile under every running app
                 let base = if win98 { pal().bg } else { mix(pal().bg, pal().text, 0.05) };
@@ -158,7 +162,7 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
     });
 
     // a hairline between the app buttons and the tray side
-    if crate::opt(Opt::NoTrayLine) == 0 {
+    if crate::opt(Opt::NoTrayLine) == 0 && !tiles::on(dc) {
         fill(dc, RECT { left: l.apps.0 - sc(5), top: mid - sc(9), right: l.apps.0 - sc(5) + 1, bottom: mid + sc(9) }, pal().line, 0);
     }
 
@@ -256,4 +260,19 @@ pub(super) fn row_settled(btns: &[Btn], pins: &[Pin], slides: &[(DragButton, f32
             _ => false,
         }
     })
+}
+
+/// The Moon style's resting tiles under everything but the apps, whose loop draws its own: search and Task View each on one, the
+/// notification area with the clock on one long pill.
+unsafe fn rest_tiles(dc: HDC, l: &Layout, cell: impl Fn(i32, i32) -> RECT) {
+    if !tiles::on(dc) {
+        return;
+    }
+    let lead = |k: i32| Some((l.lead_pos(k)?, l.bw));
+    let gear = gear_on_bar().then_some((l.gear_x, sc(GEAR_X.1)));
+    for (x, w) in [lead(SEARCH), lead(TASKVIEW), lead(TRASH), lead(TOOLS), gear].into_iter().flatten() {
+        fill(dc, cell(x, w), tiles::rest(), bar_btn_rad());
+    }
+    let (from, to) = (l.apps.0.min(l.sys.0) - sc(4), l.clock.1.max(l.sys.1));
+    fill(dc, cell(from, to - from), tiles::rest(), sc(12));
 }
