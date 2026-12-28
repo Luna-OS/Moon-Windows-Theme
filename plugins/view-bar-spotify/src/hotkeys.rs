@@ -38,7 +38,9 @@ pub fn start(h: HWND) {
     unsafe {
         for id in 1..=3 { let _ = UnregisterHotKey(Some(h), id); }
         if !settings::hotkeys() { return }
-        let toggle = if types(b'S' as u32) { "Ctrl+Alt+Home" } else { "Ctrl+Alt+S" };
+        // Ctrl+Alt+S is also Moon Snip's scrolling capture
+        let moon_snip = std::env::var_os("LOCALAPPDATA").is_some_and(|d| std::path::Path::new(&d).join(r"Moon Snip\moon-snip.exe").is_file());
+        let toggle = if moon_snip || types(b'S' as u32) { "Ctrl+Alt+Home" } else { "Ctrl+Alt+S" };
         for (id, name, normal) in [(1, "hotkey_toggle", toggle), (2, "hotkey_volume_up", "Ctrl+Alt+Up"), (3, "hotkey_volume_down", "Ctrl+Alt+Down")] {
             if let Some((m, k)) = parse(&settings::text(name).unwrap_or(normal.into())) { let _ = RegisterHotKey(Some(h), id, m, k); }
         }

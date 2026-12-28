@@ -44,12 +44,31 @@ foreach ($n in 'topbar', 'reshell') { if (-not (Get-Process $n -ErrorAction Sile
 if (-not (Test-Path "$env:LOCALAPPDATA\moon-explorer\current\moon-explorer.exe")) { $bad += 'Moon Explorer is not installed' }
 if (-not (Test-Path "$env:LOCALAPPDATA\Moon Snip\moon-snip.exe")) { $bad += 'Moon Snip is not installed' }
 if ((& $wallpaper) -notlike '*moon-night.jpg') { $bad += "wallpaper: $(& $wallpaper)" }
-# the bar leaves simulated Win presses to Windows, so ask it the way its keyboard hook does (WIN_START = WM_APP + 10)
+# a message to one of our windows
 function Post([string]$Class, [uint32]$Msg, [int]$W) {
     $h = [Keys]::FindWindow($Class, [NullString]::Value)
     if ($h -eq [IntPtr]::Zero) { $script:bad += "no $Class window" } else { [void][Keys]::PostMessage($h, $Msg, [IntPtr]$W, [IntPtr]::Zero) }
 }
-Post 'topbar' 0x800A 0; Start-Sleep 3; Shot '3-start'; Post 'topbar' 0x800A 0; Start-Sleep 1
+# a real click on the crescent (the first lilac thing on the bar): only that lets the bar take the focus, or Start closes again
+Add-Type 'using System; using System.Runtime.InteropServices; public static class Mouse { [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, UIntPtr e); }'
+function Find-Start {
+    $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $bmp = New-Object System.Drawing.Bitmap $b.Width, 1
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    try {
+        foreach ($up in 24, 28, 20, 32) {
+            $g.CopyFromScreen(0, $b.Height - $up, 0, 0, $bmp.Size)
+            for ($x = 60; $x -lt $b.Width; $x++) { $c = $bmp.GetPixel($x, 0); if ($c.B -gt 200 -and $c.R -lt 0.7 * $c.B) { return $x + 6 } }
+        }
+    } finally { $g.Dispose(); $bmp.Dispose() }
+}
+function Click([int]$X) {
+    [void][Mouse]::SetCursorPos($X, [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Height - 24); Start-Sleep -Milliseconds 300
+    [Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80; [Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+}
+$start = Find-Start
+if ($start) { Click $start; Start-Sleep 3; Shot '3-start'; Press 0x1B; Start-Sleep 1 } else { $bad += 'no Start button found' }
+# the bar leaves simulated Win presses to Windows: this is Windows' own Start
 Press 0x5B; Start-Sleep 3; Shot '3-windows-start'; Press 0x1B; Start-Sleep 1
 Start-Process "$env:ProgramFiles\rust-settings\rust-settings.exe"; Start-Sleep 5; Shot '4-settings'
 Get-Process rust-settings -ErrorAction SilentlyContinue | Stop-Process -Force

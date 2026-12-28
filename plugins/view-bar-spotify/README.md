@@ -70,7 +70,7 @@ Clone this repository and run the same `install.ps1`. Without the ready `app` fo
 
 | Shortcut | Result |
 |---|---|
-| `Ctrl+Alt+S` | Show or hide the widget |
+| `Ctrl+Alt+S` | Show or hide the widget (`Ctrl+Alt+Home` when Moon Snip is installed) |
 | `Ctrl+Alt+Up` / `Ctrl+Alt+Down` | Player volume |
 
 To change a shortcut, add any of these lines to `%LOCALAPPDATA%\WinRust\spotify-widget\settings.ini` (create the file if it is not there) and restart the widget:

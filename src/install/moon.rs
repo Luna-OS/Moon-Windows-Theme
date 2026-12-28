@@ -54,8 +54,14 @@ pub(crate) fn mx_uninstall() -> Result<(), String> { EXPLORER.remove() }
 
 pub(crate) fn sn_installed() -> bool { SNIP.installed() }
 pub(crate) fn sn_install() -> Result<(), String> {
+    let new = SNIP.path().is_some_and(|p| !p.is_file());
     SNIP.install()?;
-    // in the background from now on, so that Win+Shift+S works at once
+    // its installer starts it with the window open: once more, in the background, so that Win+Shift+S works at once
+    if new && let Some(exe) = SNIP.path() {
+        wait(5, || !i18n::proc::pids(moon_snip::EXE).is_empty());
+        i18n::proc::kill_exe(&exe);
+        wait(5, || i18n::proc::pids(moon_snip::EXE).is_empty());
+    }
     if let Some(exe) = SNIP.path().filter(|_| i18n::proc::pids(moon_snip::EXE).is_empty()) {
         let _ = winrust_common::launch::executable_args(&exe, &["--hidden"]);
     }
