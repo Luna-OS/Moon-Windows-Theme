@@ -46,7 +46,7 @@ def rebrand(text):
     for i, k in enumerate(KEEP):
         text = text.replace(k, f"\0{i}\0")
     text = text.replace("HuhDept/WinRust", REPO)
-    text = text.replace("WinRust", "MoonShell")
+    text = text.replace("WinRust", "MoonShell").replace("WINRUST-UPDATE:", "MOONSHELL-UPDATE:")
     # an identifier (winrust_common, run_winrust) keeps its name; a file name or protocol does not
     text = re.sub(r"(?<!_)winrust(?!_)", "moonshell", text)
     for i, k in enumerate(KEEP):

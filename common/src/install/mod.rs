@@ -334,7 +334,7 @@ mod tests {
     fn apply_uri_accepts_only_valid_versions() {
         assert_eq!(parse_apply_uri("moonshell-update://apply/v0.8.8").as_deref(), Some("v0.8.8"));
         assert_eq!(parse_apply_uri("\"moonshell-update://apply/0.8.9/\"").as_deref(), Some("v0.8.9"));
-        assert_eq!(parse_apply_uri("WINRUST-UPDATE://apply/V1.0.0").as_deref(), Some("v1.0.0"));
+        assert_eq!(parse_apply_uri("MOONSHELL-UPDATE://apply/V1.0.0").as_deref(), Some("v1.0.0"));
         assert_eq!(parse_apply_uri("moonshell-update://apply/../../calc"), None);
         assert_eq!(parse_apply_uri("moonshell-update://apply/ v0.8.8"), None);
         assert_eq!(parse_apply_uri("moonshell-update://apply/+0.8.8"), None);

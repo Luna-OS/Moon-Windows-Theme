@@ -177,7 +177,7 @@ mod tests {
     #[test]
     fn parses_only_strict_dev_uris_and_formats_safe_routes() {
         assert_eq!(parse_dev_uri("moonshell-update://dev/check"), Some(DevNoticeAction::Check));
-        assert_eq!(parse_dev_uri("\"WINRUST-UPDATE://dev/refresh/\""), Some(DevNoticeAction::Refresh));
+        assert_eq!(parse_dev_uri("\"MOONSHELL-UPDATE://dev/refresh/\""), Some(DevNoticeAction::Refresh));
         for bad in ["moonshell-update://apply/v0.8.9", "moonshell-update://dev/install", "moonshell-update://dev/check?sha=abc", "moonshell-update://dev/check --yes", "https://github.com/Luna-OS/Moon-Windows-Theme"] {
             assert_eq!(parse_dev_uri(bad), None, "bad uri: {bad:?}");
         }
