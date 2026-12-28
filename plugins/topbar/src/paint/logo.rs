@@ -36,11 +36,13 @@ pub(crate) enum ResolvedStartLogo {
     Win7Orb,
     Win10,
     Win11,
+    /// The crescent and star of the Moon style.
+    Moon,
 }
 
-pub(crate) fn resolve_start_logo(opt_val: u32, is_win7: bool) -> ResolvedStartLogo {
+pub(crate) fn resolve_start_logo(opt_val: u32, is_win7: bool, is_moon: bool) -> ResolvedStartLogo {
     match StartLogoStyle::from_opt(opt_val) {
-        StartLogoStyle::FollowTheme => if is_win7 { ResolvedStartLogo::Win7Orb } else { ResolvedStartLogo::Win11 },
+        StartLogoStyle::FollowTheme => if is_win7 { ResolvedStartLogo::Win7Orb } else if is_moon { ResolvedStartLogo::Moon } else { ResolvedStartLogo::Win11 },
         StartLogoStyle::Win10 => ResolvedStartLogo::Win10,
         StartLogoStyle::Win11 => ResolvedStartLogo::Win11,
     }
@@ -83,7 +85,7 @@ pub(crate) fn navigation_px(r: RECT) -> Option<i32> {
 }
 
 pub(crate) unsafe fn start_logo(dc: HDC, r: RECT, hover: f32, press: f32) {
-    match resolve_start_logo(opt(Opt::StartLogo), win7()) {
+    match resolve_start_logo(opt(Opt::StartLogo), win7(), i18n::style::style() == i18n::style::Style::Moon) {
         ResolvedStartLogo::Win7Orb => {
             if win7_aero() {
                 // the round glass orb under the logo, brighter on hover
@@ -96,6 +98,7 @@ pub(crate) unsafe fn start_logo(dc: HDC, r: RECT, hover: f32, press: f32) {
         }
         ResolvedStartLogo::Win10 => win10_logo(dc, r, hover, press, false),
         ResolvedStartLogo::Win11 => win11_logo(dc, r, hover, press),
+        ResolvedStartLogo::Moon => moon_logo(dc, r, hover, press),
     }
 }
 
@@ -112,6 +115,33 @@ unsafe fn win11_logo(dc: HDC, r: RECT, hover: f32, press: f32) {
         let (px, py) = (x0 + dx * step, y0 + dy * step);
         unsafe { fill(dc, RECT { left: px, top: py, right: px + t, bottom: py + t }, tint[k], sc(3)) };
     }
+}
+
+/// The Moon Start logo: a lavender crescent with a star in its opening, growing gently on hover and squeezing on click.
+unsafe fn moon_logo(dc: HDC, r: RECT, hover: f32, press: f32) {
+    use i18n::style::{crescent, star};
+    use windows_sys::Win32::Graphics::GdiPlus::{GdipFillPolygon, PointF};
+    let p = pal();
+    let slot = (r.right - r.left).min(r.bottom - r.top);
+    let (cx, cy) = ((r.left + r.right) as f32 / 2.0, (r.top + r.bottom) as f32 / 2.0);
+    let rad = win10_side(slot, navigation_px(r), display_scale(), hover, press, false) * 0.56;
+    let mut g: *mut GpGraphics = null_mut();
+    if GdipCreateFromHDC(dc, &mut g) != 0 || g.is_null() {
+        return win11_logo(dc, r, hover, press);
+    }
+    GdipSetSmoothingMode(g, SmoothingModeAntiAlias);
+    GdipSetPixelOffsetMode(g, PixelOffsetModeHalf);
+    let shapes = [(crescent(rad), mix(p.accent, p.text, 0.35 * hover)), (star(rad * 0.52, -rad * 0.34, rad * 0.34), p.text)];
+    for (points, col) in shapes {
+        let pts: Vec<PointF> = points.into_iter().map(|(x, y)| PointF { X: cx + x, Y: cy + y }).collect();
+        let mut br: *mut GpSolidFill = null_mut();
+        GdipCreateSolidFill(0xFF00_0000 | (col & 255) << 16 | (col & 0xFF00) | (col >> 16 & 255), &mut br);
+        if !br.is_null() {
+            GdipFillPolygon(g, br as *mut GpBrush, pts.as_ptr(), pts.len() as i32, FillModeAlternate);
+            GdipDeleteBrush(br as *mut GpBrush);
+        }
+    }
+    GdipDeleteGraphics(g);
 }
 
 /// The Windows 10 Start logo: four light panes in a gentle perspective (the right side a little taller), growing on
@@ -176,15 +206,17 @@ mod tests {
 
     #[test]
     fn resolve_start_logo_dispatches_all_modes_and_out_of_range() {
-        assert_eq!(resolve_start_logo(0, true), ResolvedStartLogo::Win7Orb);
-        assert_eq!(resolve_start_logo(0, false), ResolvedStartLogo::Win11);
-        assert_eq!(resolve_start_logo(1, true), ResolvedStartLogo::Win10);
-        assert_eq!(resolve_start_logo(1, false), ResolvedStartLogo::Win10);
-        assert_eq!(resolve_start_logo(2, true), ResolvedStartLogo::Win11);
-        assert_eq!(resolve_start_logo(2, false), ResolvedStartLogo::Win11);
+        assert_eq!(resolve_start_logo(0, true, false), ResolvedStartLogo::Win7Orb);
+        assert_eq!(resolve_start_logo(0, false, false), ResolvedStartLogo::Win11);
+        assert_eq!(resolve_start_logo(0, false, true), ResolvedStartLogo::Moon);
+        assert_eq!(resolve_start_logo(2, false, true), ResolvedStartLogo::Win11);
+        assert_eq!(resolve_start_logo(1, true, false), ResolvedStartLogo::Win10);
+        assert_eq!(resolve_start_logo(1, false, false), ResolvedStartLogo::Win10);
+        assert_eq!(resolve_start_logo(2, true, false), ResolvedStartLogo::Win11);
+        assert_eq!(resolve_start_logo(2, false, false), ResolvedStartLogo::Win11);
         for bad in [3, 99, u32::MAX] {
-            assert_eq!(resolve_start_logo(bad, true), ResolvedStartLogo::Win7Orb);
-            assert_eq!(resolve_start_logo(bad, false), ResolvedStartLogo::Win11);
+            assert_eq!(resolve_start_logo(bad, true, false), ResolvedStartLogo::Win7Orb);
+            assert_eq!(resolve_start_logo(bad, false, false), ResolvedStartLogo::Win11);
         }
     }
 

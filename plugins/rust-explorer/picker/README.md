@@ -8,7 +8,7 @@ The workspace links the picker directly into WinTools (Notepad, media, subtitles
 
 ## Optional desktop companion
 
-Build the companion with the commands below. Run `target\release\moonshell-picker.exe` from a regular, non-elevated terminal to enable it for your desktop session. Use `target\release\moonshell-picker.exe --stop` to stop listening after the active picker closes. It does not add a startup task.
+Build the companion with the commands below. Run `target\release\winrust-picker.exe` from a regular, non-elevated terminal to enable it for your desktop session. Use `target\release\winrust-picker.exe --stop` to stop listening after the active picker closes. It does not add a startup task.
 
 The companion is opt-in because it adds latency. Windows creates its own dialog first. An out-of-process [WinEvent listener](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwineventhook) looks for standard desktop Open controls, an empty filename, a local drive path and a recognizable file mask. After explicit selection it rechecks the same controls and folder, supplies the chosen path and invokes the application's Open button. The host keeps its validation and may reject the selection. Use **Windows dialog** to change an external app's file type.
 
@@ -23,10 +23,10 @@ Custom, elevated, sandboxed, prefilled or unrecognized dialogs may stay native. 
 From the repository root, run the following in PowerShell.
 
 ```powershell
-cargo build --release --locked -p moonshell-picker
-cargo test --locked -p moonshell-picker
-cargo test --locked -p moonshell-picker --bin moonshell-picker -- --ignored
-cargo test --locked --release -p moonshell-picker --test desktop -- --ignored --nocapture
+cargo build --release --locked -p winrust-picker
+cargo test --locked -p winrust-picker
+cargo test --locked -p winrust-picker --bin winrust-picker -- --ignored
+cargo test --locked --release -p winrust-picker --test desktop -- --ignored --nocapture
 ```
 
 The last test creates an isolated desktop and temporary fixtures. It measures time to a responsive window and to the complete filtered list, checks Open, cancel and fallback, then reports handles, graphics objects and peak working set. Set `PICKER_FILES`, `PICKER_RUNS` and `PICKER_FILTER` (text, images, programs, exe, video, registry, subtitles or media) to vary the workload.

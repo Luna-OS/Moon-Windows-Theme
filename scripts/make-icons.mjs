@@ -1,5 +1,5 @@
-// Draws the app icons: node scripts/make-icons.mjs (needs Edge, which draws the SVG). Writes
-//  - each program's exe icon (variant C, light, its own colour), and
+// Draws the app icons: node scripts/make-icons.mjs (needs Edge or Chromium, which draws the SVG; set MOON_BROWSER to its path outside Windows). Writes
+//  - each program's exe icon (variant C, the Moon look), and
 //  - assets/icons/<app>/<a|b|c><look>.ico for the window icons that follow the style and the variant
 //    (common/src/icons.rs), listed in the app's .rc under the marker line.
 import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -37,15 +37,16 @@ const LOOKS = [
   P(false, false, "#1A070D", "#481624", "#2E0D18", "#3C111F", "#E83454", "#FCEEF1", "#B27E8B"), // ruby
   P(true, false, "#C0C0C0", "#808080", "#D4D0C8", "#A0A0A0", "#000080", "#000000", "#404040"), // win98
   P(false, false, "#1F3A60", "#486C9A", "#3A5C8A", "#4A70A0", "#78BEFF", "#FFFFFF", "#B0C6E2"), // win7
+  P(false, false, "#130F28", "#3A3168", "#241D45", "#2E2656", "#8E7CFF", "#EEEAFF", "#ABA3D6"), // moon
 ];
-// the prototype's "light" theme: what the exe icons are drawn in
-const PAGE_LIGHT = P(true, true, "#EEF2F7", "#C2CDD9", "#E3EAF3", "#D4E0EE", "#0F62FE", "#141D29", "#506074");
+// what the exe icons are drawn in: the Moon look
+const EXE_LOOK = LOOKS[8];
 const VARIANTS = ["A", "B", "C"];
 const EXE_SIZES = [16, 24, 32, 48, 64, 128, 256], WINDOW_SIZES = [16, 20, 24, 32, 48];
 
 const jobs = [];
 for (const [id, exe, , n] of APPS) {
-  jobs.push({ file: exe, id, v: "C", look: PAGE_LIGHT, sizes: EXE_SIZES });
+  jobs.push({ file: exe, id, v: "C", look: EXE_LOOK, sizes: EXE_SIZES });
   if (n) VARIANTS.forEach(v => LOOKS.forEach((look, l) => jobs.push({ file: `assets/icons/${id}/${v.toLowerCase()}${l}.ico`, id, v, look, sizes: WINDOW_SIZES })));
 }
 
@@ -79,8 +80,8 @@ ${art}
 
 const tmp = mkdtempSync(join(tmpdir(), "moonshell-icons-"));
 writeFileSync(join(tmp, "page.html"), page);
-const edge = join(process.env["ProgramFiles(x86)"], "Microsoft/Edge/Application/msedge.exe");
-const dom = execFileSync(edge, ["--headless=new", "--disable-gpu", `--user-data-dir=${join(tmp, "profile")}`, "--virtual-time-budget=600000",
+const edge = process.env.MOON_BROWSER || join(process.env["ProgramFiles(x86)"], "Microsoft/Edge/Application/msedge.exe");
+const dom = execFileSync(edge, ["--headless=new", ...(process.env.MOON_BROWSER ? ["--no-sandbox"] : []), "--disable-gpu", `--user-data-dir=${join(tmp, "profile")}`, "--virtual-time-budget=600000",
   "--dump-dom", "file:///" + join(tmp, "page.html").replace(/\\/g, "/")], { maxBuffer: 1 << 28, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).replace(/\r/g, "");
 const body = dom.match(/BEGIN\n([\s\S]*)\nEND/);
 if (!body) throw new Error("Edge drew nothing: " + dom.match(/<pre id="out">[\s\S]{0,300}/)?.[0]);

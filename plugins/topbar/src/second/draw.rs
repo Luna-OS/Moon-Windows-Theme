@@ -93,7 +93,7 @@ unsafe fn paint_horiz(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4], alpha: u
             if att {
                 fill(dc, r, mix(pal().bg, pal().accent, 0.4), rad);
             } else if act {
-                fill(dc, r, mix(pal().active, pal().accent, 0.12), rad);
+                fill(dc, r, i18n::style::active_tile(), rad);
             } else {
                 let rest = if labeled { mix(pal().bg, pal().text, 0.05) } else { pal().bg };
                 if rest != pal().bg {

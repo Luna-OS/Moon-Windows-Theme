@@ -1,6 +1,6 @@
 [package]
 name = "plugin-launcher"
-version = "0.9.0"
+version = "1.0.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 
@@ -138,6 +138,7 @@ members = [
     "plugins/oxid-settings",
     "tools/moonshell-sign",
     "tools/moonshell-dev-dl",
+    "tools/moon-theme-remover",
 ]
 # Stay separate projects with their own target\ and Cargo.lock, because they need panic = "unwind" (the profile below is
 # shared by every member): rust-search's service threads must not take the process down.

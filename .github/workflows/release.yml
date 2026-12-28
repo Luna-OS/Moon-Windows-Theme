@@ -1,0 +1,31 @@
+# Actions > release > Run workflow: builds and tests Moon Shell and publishes MoonShell.exe and Moon-Theme-Remover.exe
+# under the version in Cargo.toml.
+name: release
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    permissions:
+      contents: read
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: MoonShell
+          path: dist
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          (cd dist && sha256sum *.exe > SHA256SUMS.txt)
+          gh release create "$version" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Moon Shell $version" --generate-notes

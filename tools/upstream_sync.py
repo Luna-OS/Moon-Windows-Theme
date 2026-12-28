@@ -38,7 +38,7 @@ NOT_TAKEN = re.compile(
 KEEP = [
     "raw.githubusercontent.com/HuhDept/WinRust",
     "github.com/HuhDept/WinRust/blob/main/mods",
-    "winrust-common",
+    "winrust-common", "winrust-picker",
 ]
 
 

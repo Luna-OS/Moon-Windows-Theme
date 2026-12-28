@@ -19,7 +19,7 @@ pub const fn rgb(r: u8, g: u8, b: u8) -> u32 {
 }
 
 /// In the order of `ALL`. Neutral, low-contrast surfaces and one restrained accent (the look of macOS / modern fintech apps).
-pub const PALS: [Pal; 14] = [
+pub const PALS: [Pal; 15] = [
     // normal: graphite with the Apple system blue
     Pal { bg: rgb(22, 22, 24), line: rgb(46, 46, 50), hover: rgb(36, 36, 40), active: rgb(44, 44, 49), accent: rgb(10, 132, 255), text: rgb(245, 245, 247), dim: rgb(142, 142, 147) },
     // terminal: green on black
@@ -48,6 +48,8 @@ pub const PALS: [Pal; 14] = [
     Pal { bg: rgb(253, 240, 245), line: rgb(243, 205, 220), hover: rgb(249, 226, 236), active: rgb(244, 212, 226), accent: rgb(214, 51, 121), text: rgb(58, 24, 40), dim: rgb(142, 92, 112) },
     // lagoon: deep sea green, a bright turquoise accent, foam-white text
     Pal { bg: rgb(6, 30, 34), line: rgb(24, 74, 80), hover: rgb(12, 48, 54), active: rgb(18, 62, 69), accent: rgb(45, 212, 191), text: rgb(226, 250, 247), dim: rgb(128, 176, 178) },
+    // moon: the colours of the Moon Windows theme (README, "Farbpalette"): Night, Moon Lila, Moonlight, Mondstaub
+    Pal { bg: rgb(19, 15, 40), line: rgb(58, 49, 104), hover: rgb(36, 29, 69), active: rgb(46, 38, 86), accent: rgb(142, 124, 255), text: rgb(238, 234, 255), dim: rgb(171, 163, 214) },
 ];
 
 /// Status colours shared by every style (Apple's dark-mode system green, yellow, red).
@@ -172,6 +174,11 @@ pub fn icon_ink() -> u32 {
 pub fn card() -> u32 {
     if let Some(t) = super::atmos::current() { return t.surface; }
     if style().light() { rgb(255, 255, 255) } else { mix(pal().bg, pal().text, 0.06) }
+}
+
+/// The tile of the app in front: a hint of the accent, clearly lit in the Moon style.
+pub fn active_tile() -> u32 {
+    mix(pal().active, pal().accent, if style() == Style::Moon { 0.30 } else { 0.12 })
 }
 
 /// Text and glyphs drawn on an accent fill.

@@ -194,7 +194,7 @@ mod tests {
 
     #[test]
     fn scan_sorts_folder_with_superscript_names() {
-        let dir = std::env::temp_dir().join(format!("moonshell-picker-sort-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("winrust-picker-sort-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         for name in ["dir10", "Dir2", "²dir", "11dir", "9dir"] {

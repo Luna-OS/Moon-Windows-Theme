@@ -59,13 +59,19 @@ pub(crate) unsafe fn art(ui: &Ui, plugin: &Plugin, b: Box4, on: bool) {
                 }
             }
         }
-        "rust-explorer-app" => {
+        "moon-explorer" => {
             p.rect(8.0, 6.0, 144.0, 14.0, c, 255);
             for y in [30.0, 46.0, 62.0, 78.0] {
                 p.rect(12.0, y, 9.0, 9.0, c, 255);
                 p.rect(28.0, y + 2.0, 60.0, 5.0, n, 153);
                 p.rect(116.0, y + 2.0, 28.0, 5.0, n, 102);
             }
+        }
+        "moon-look" => {
+            use winrust_common::style::{crescent, star};
+            let at = |pts: Vec<(f32, f32)>| pts.into_iter().map(|(x, y)| (x + 80.0, y + 50.0)).collect::<Vec<_>>();
+            p.poly(&at(crescent(42.0)), c, 255);
+            p.poly(&at(star(22.0, -14.0, 14.0)), if on { white } else { n }, 255);
         }
         "wiztree" => {
             for (x, y, w, h, a) in [(8.0, 8.0, 70.0, 84.0, 255), (81.0, 8.0, 44.0, 48.0, 178), (128.0, 8.0, 24.0, 48.0, 115), (81.0, 59.0, 28.0, 33.0, 128), (112.0, 59.0, 40.0, 16.0, 217), (112.0, 78.0, 40.0, 14.0, 77)] {

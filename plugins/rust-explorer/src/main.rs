@@ -132,6 +132,7 @@ fn main() {
     }
     let desktop = winrust_common::launch::args().nth(1).as_deref() == Some("--desktop");
     if !desktop && !bin && startup::stop_for_forwarding() { return; }
+    if !desktop && startup::hand_to_moon_explorer(bin) { return; }
     let _desktop_guard = if desktop {
         match claim_desktop_instance() {
             Some(g) => Some(g),

@@ -67,7 +67,7 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
     // a button being dragged follows the pointer (drawn last, on top); the others glide to their slots
     let dragging = BUTTON_DRAG.with_borrow(|d| d.as_ref().filter(|d| d.moved).map(|d| (d.button.clone(), d.cur_x - d.grab)));
     let hot = if dragging.is_some() { -1 } else { HOT.get() };
-    let active_bg = mix(pal().active, pal().accent, 0.12); // the focused app's button: a hint of the accent, not plain grey
+    let active_bg = i18n::style::active_tile(); // the focused app's button: a hint of the accent, not plain grey
     let rad = bar_btn_rad();
     let win98 = style() == i18n::style::Style::Win98;
     let mark_gap = bar_mark_gap();
@@ -104,8 +104,8 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
             if th > 0.01 || ta > 0.01 || tp > 0.0 {
                 let base = if labeled { mix(pal().bg, pal().text, 0.05) } else { pal().bg };
                 fill(dc, r, mix(mix(mix(base, pal().hover, th), active_bg, ta), pal().accent, 0.5 * tp), rad);
-            } else if labeled || win98 || (win7_aero() && !b.wins.is_empty()) {
-                // 98 buttons are always raised; 7 puts a glass tile under every running app
+            } else if labeled || win98 || ((win7_aero() || style() == i18n::style::Style::Moon) && !b.wins.is_empty()) {
+                // 98 buttons are always raised; 7 and Moon put a tile under every running app
                 let base = if win98 { pal().bg } else { mix(pal().bg, pal().text, 0.05) };
                 fill(dc, r, base, rad);
             }

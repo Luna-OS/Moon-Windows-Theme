@@ -25,6 +25,9 @@ pub unsafe fn backdrop(dc: windows_sys::Win32::Graphics::Gdi::HDC, r: windows_sy
     if let Some(glows) = glows {
         unsafe {
             tinted(g, r, glows, argb);
+            if s == Style::Moon {
+                stars(g, r, scale, argb);
+            }
             GdipDeleteGraphics(g);
         }
         return;
@@ -136,6 +139,21 @@ unsafe fn tinted(g: *mut windows_sys::Win32::Graphics::GdiPlus::GpGraphics, r: w
         GdipDrawImageRectRectI(full, bmp as *mut GpImage, r.left, r.top, dw, dh, 0, 0, sw, sh, UnitPixel, wrap, 0, std::ptr::null_mut());
         GdipDisposeImageAttributes(wrap);
         GdipDisposeImage(bmp as *mut GpImage);
+    }
+}
+
+/// The stars of the Moon style: few and dim, text stays readable.
+unsafe fn stars(g: *mut windows_sys::Win32::Graphics::GdiPlus::GpGraphics, r: windows_sys::Win32::Foundation::RECT, scale: f32, argb: impl Fn(u32, f32) -> u32) {
+    use windows_sys::Win32::Graphics::GdiPlus::*;
+    unsafe {
+        GdipSetSmoothingMode(g, SmoothingModeAntiAlias);
+        let mut br: *mut GpSolidFill = std::ptr::null_mut();
+        GdipCreateSolidFill(0, &mut br);
+        for star in super::sky((r.right - r.left) as f32, (r.bottom - r.top) as f32, scale) {
+            GdipSetSolidFillColor(br, argb(rgb(226, 220, 255), 0.10 + 0.32 * star.glow));
+            GdipFillEllipse(g, br as *mut GpBrush, r.left as f32 + star.x, r.top as f32 + star.y, star.size, star.size);
+        }
+        GdipDeleteBrush(br as *mut GpBrush);
     }
 }
 

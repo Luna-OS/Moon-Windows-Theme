@@ -97,6 +97,7 @@ fn look(s: Style, light: bool) -> u16 {
         Style::Ruby => 5,
         Style::Win98 => 6,
         Style::Win7 | Style::Win7Dark => 7,
+        Style::Moon => 8,
     }
 }
 
@@ -130,7 +131,7 @@ mod tests {
     fn every_style_has_a_drawn_look() {
         assert_eq!((parse("a\r\n"), parse("b"), parse(""), parse("x")), (0, 1, 2, 2));
         for s in ALL {
-            assert!(look(s, false) < 8 && look(s, true) < 8);
+            assert!(look(s, false) < 9 && look(s, true) < 9);
         }
     }
 }

@@ -43,6 +43,7 @@ pub(crate) mod mft_walk;
 pub mod mft_read;
 pub mod mft_runs;
 pub mod mods;
+pub mod moon_explorer;
 pub mod numbers;
 pub mod frames;
 pub mod hdr;
@@ -132,7 +133,10 @@ pub fn reveal(path: &str) {
     }
     match file_manager() {
         Some(rx) => { launch::executable_args(&rx, &["--select", path]); }
-        None => { launch::explorer_select(path); }
+        None => match moon_explorer::exe() {
+            Some(moon) => { moon_explorer::open(&moon, &[&format!("/select,{path}")]); }
+            None => { launch::explorer_select(path); }
+        },
     }
 }
 
@@ -355,7 +359,6 @@ mod tests {
             r"MoonShell\version.txt",
             r"rs-search\rs.exe",
             r"topbar\topbar.exe",
-            r"moonshell-files\rs-files.exe",
             r"rtaskmgr\rtaskmgr-win32.exe",
             r"photoview\photoview.exe",
             r"moonshell-disk\wiztree.exe",

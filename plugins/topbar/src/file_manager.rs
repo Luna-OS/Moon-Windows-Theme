@@ -3,7 +3,7 @@
 use super::*;
 use i18n::files::{Target, windows_explorer};
 
-pub(super) const NAME: &str = "Rust Explorer";
+pub(super) const NAME: &str = "Moon Explorer";
 pub(super) const UNPINNED: &str = "moonshell:file-manager|";
 const EXPLORER_AUMID: &str = "microsoft.windows.explorer";
 
@@ -87,7 +87,11 @@ pub(super) unsafe fn target(path: &str, installed: &std::path::Path) -> Option<T
 }
 
 pub(super) unsafe fn window(w: HWND, exe: &str) -> bool {
-    if !std::path::Path::new(exe).file_name().is_some_and(|name| name.eq_ignore_ascii_case("rust-explorer.exe")) {
+    let is = |own: &str| std::path::Path::new(exe).file_name().is_some_and(|name| name.eq_ignore_ascii_case(own));
+    if is("moon-explorer.exe") {
+        return true; // rust-explorer hands every folder to it
+    }
+    if !is("rust-explorer.exe") {
         return false;
     }
     let mut class = [0; 32];

@@ -1,9 +1,6 @@
 //! Colours, the painter and the small controls.
 use super::*;
 
-/// The installer window's accent, Rust's own colour. It shadows the crate's lime one, which the update windows keep.
-pub(crate) const ACCENT: u32 = rgb(206, 66, 43);
-
 // ---------- drawing ----------
 //
 // One back buffer per paint: GDI+ for the anti-aliased shapes, then GDI (ClearType) for text on top.
@@ -118,9 +115,9 @@ impl Ui {
 pub(crate) unsafe fn button(ui: &Ui, b: Box4, label: &str, kind: u8, hot: bool) {
     let (fill, line, fg, wt) = match kind {
         0 => (ACCENT, ACCENT, ON_ACCENT, 700),
-        1 => (rgb(38, 46, 56), rgb(110, 124, 140), TEXT, 600),
+        1 => (rgb(36, 29, 69), rgb(106, 87, 224), TEXT, 600),
         2 => (BAD, BAD, rgb(255, 255, 255), 700),
-        _ => (rgb(52, 52, 52), rgb(52, 52, 52), lerp(DIM, BG, 0.3), 600),
+        _ => (rgb(46, 38, 86), rgb(46, 38, 86), lerp(DIM, BG, 0.3), 600),
     };
     let (fill, line) = if hot && kind != 3 { (lerp(fill, rgb(255, 255, 255), 0.12), lerp(line, rgb(255, 255, 255), 0.2)) } else { (fill, line) };
     ui.round(b, 4.0, fill, line);
@@ -129,7 +126,7 @@ pub(crate) unsafe fn button(ui: &Ui, b: Box4, label: &str, kind: u8, hot: bool) 
 
 /// The on/off switch of the settings panel.
 pub(crate) unsafe fn switch(ui: &Ui, b: Box4, on: bool, dim: bool) {
-    let track = if on { ACCENT } else { rgb(72, 72, 74) };
+    let track = if on { ACCENT } else { rgb(58, 49, 104) };
     let track = if dim { lerp(track, PANEL, 0.5) } else { track };
     let h = b[3] - b[1];
     ui.round(b, h / 2.0, track, track);
@@ -141,17 +138,18 @@ pub(crate) unsafe fn switch(ui: &Ui, b: Box4, on: bool, dim: bool) {
 /// The colour of a component's picture.
 pub(crate) fn tile_color(name: &str) -> u32 {
     match name {
-        "rust-search" => rgb(10, 132, 255),
-        "rtaskmgr-win32" => rgb(48, 209, 88),
-        "topbar" => rgb(94, 92, 230),
-        "rust-explorer" | "rust-explorer-app" => rgb(255, 159, 10),
-        "wiztree" => rgb(191, 90, 242),
-        "photoview" => rgb(255, 55, 95),
-        "rust-shortcuts" => rgb(50, 173, 230),
-        "wintools" => rgb(48, 176, 199),
-        "debloat" => rgb(100, 210, 255),
-        "purge" => rgb(255, 69, 58),
-        _ => rgb(142, 142, 147),
+        "rust-search" => rgb(142, 124, 255),
+        "rtaskmgr-win32" => rgb(142, 227, 192),
+        "topbar" => rgb(172, 158, 255),
+        "rust-explorer" | "moon-explorer" => rgb(184, 171, 255),
+        "moon-look" => rgb(142, 124, 255),
+        "wiztree" => rgb(201, 191, 255),
+        "photoview" => rgb(255, 143, 177),
+        "rust-shortcuts" => rgb(172, 158, 255),
+        "wintools" => rgb(245, 215, 142),
+        "debloat" => rgb(142, 227, 192),
+        "purge" => rgb(255, 157, 182),
+        _ => rgb(171, 163, 214),
     }
 }
 

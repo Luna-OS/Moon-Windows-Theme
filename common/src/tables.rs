@@ -187,6 +187,11 @@ pub fn text(l: Lang, en: &str) -> Option<&'static str> {
             _ => return None,
         },
         Lang::De => match en {
+            "The Moon Explorer file manager: tabs, dual panes, archives that open like folders. Downloaded from GitHub when it is missing. MoonShell opens folders in it." => "Der Dateimanager Moon Explorer: Tabs, zwei Fensterbereiche, Archive wie Ordner. Wird von GitHub geladen, wenn er fehlt. MoonShell öffnet Ordner darin.",
+            "Windows stays as it is: Moon Explorer is installed for your user and updates itself." => "Windows bleibt unverändert: Moon Explorer wird für deinen Benutzer installiert und aktualisiert sich selbst.",
+            "Moon wallpaper, dark mode, lilac accent, folder icons and sounds for Windows itself." => "Moon-Hintergrund, Dunkelmodus, lila Akzentfarbe, Ordnersymbole und Sounds für Windows selbst.",
+            "The Windows wallpaper, colours, folder icons and sounds will change. The old values are saved and come back on uninstall." => "Hintergrund, Farben, Ordnersymbole und Sounds von Windows ändern sich. Die alten Werte werden gesichert und kommen beim Entfernen zurück.",
+            "Moon Look" => "Moon-Look",
             "Fast NTFS file search (Alt+Space). Replaces Windows Search: the WSearch service is disabled and SearchHost is blocked." => "Schnelle NTFS-Dateisuche (Alt+Leertaste). Ersetzt die Windows-Suche: Der Dienst WSearch wird deaktiviert und SearchHost blockiert.",
             "The Windows Search service (WSearch) will be DISABLED, SearchHost.exe blocked and the taskbar search box hidden: search in Start, Explorer and Outlook will stop working." => "Der Windows-Suchdienst (WSearch) wird DEAKTIVIERT, SearchHost.exe blockiert und das Suchfeld der Taskleiste ausgeblendet: Die Suche im Startmenü, im Explorer und in Outlook funktioniert dann nicht mehr.",
             "A task manager in Rust. Replaces the stock one: Ctrl+Shift+Esc and launching taskmgr.exe open it." => "Ein Task-Manager in Rust. Ersetzt den Standard-Task-Manager: Strg+Umschalt+Esc und der Start von taskmgr.exe öffnen ihn.",

@@ -19,8 +19,8 @@ pub(crate) const ID_GEAR: usize = 50; // + plugin index: its settings panel
 pub(crate) const ID_CHECK: usize = 100; // + plugin index: the whole window toggles it
 pub(crate) const STARTING: usize = usize::MAX - 1; // JOB before apply() picks its first step
 
-pub(crate) const HEAD: u32 = rgb(13, 27, 42); // footer and title bar
-pub(crate) const ON_ACCENT: u32 = rgb(255, 255, 255); // text and ticks on the accent colour
+pub(crate) const HEAD: u32 = rgb(14, 11, 31); // footer and title bar
+pub(crate) const ON_ACCENT: u32 = rgb(19, 15, 40); // text and ticks on the accent colour
 
 thread_local! {
     pub(crate) static PAGE: Cell<u8> = const { Cell::new(0) }; // 0 choosing, 2 working, 3 done

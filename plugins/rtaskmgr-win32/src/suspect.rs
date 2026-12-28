@@ -63,7 +63,7 @@ const TRUSTED_MS_SIGNERS: [&str; 5] = [
 ];
 
 /// Относительные пути собственных программ MoonShell внутри защищённой папки `%ProgramFiles%`.
-const WINRUST_EXES: [&str; 23] = [
+const WINRUST_EXES: [&str; 22] = [
     r"moonshell\moonshell.exe",
     r"moonshell\moonshell updater.exe",
     r"topbar\topbar.exe",
@@ -72,7 +72,6 @@ const WINRUST_EXES: [&str; 23] = [
     r"topbar\rusty-lyrics.exe",
     r"rust-explorer\rust-explorer.exe",
     r"rust-explorer\rs-shell.exe",
-    r"moonshell-files\rs-files.exe",
     r"rs-search\rs.exe",
     r"rs-search\rs-launcher.exe",
     r"rtaskmgr\rtaskmgr-win32.exe",

@@ -9,7 +9,7 @@ unsafe extern "system" { fn GetGuiResources(h: HANDLE, kind:u32)->u32; }
 #[test]
 #[ignore="creates an isolated Windows desktop"]
 fn native_open() {
-    let root=env::temp_dir().join(format!("moonshell-picker-{}-files",std::process::id()));
+    let root=env::temp_dir().join(format!("winrust-picker-{}-files",std::process::id()));
     fs::create_dir(&root).unwrap();
     let n=env::var("PICKER_FILES").ok().and_then(|s|s.parse::<usize>().ok()).unwrap_or(24);
     let count=env::var("PICKER_RUNS").ok().and_then(|s|s.parse::<usize>().ok()).unwrap_or(16);

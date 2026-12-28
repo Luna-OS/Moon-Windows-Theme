@@ -42,6 +42,58 @@ fn admin_membership() -> Option<bool> {
     Some(member != 0)
 }
 
+/// Hands what this process was asked to open to Moon Explorer. False: it is not installed, or the target is one only we open.
+pub(super) fn hand_to_moon_explorer(bin: bool) -> bool {
+    let Some(moon) = winrust_common::moon_explorer::exe() else { return false };
+    let args = start_args().filter(|a| a != "--new-window").collect::<Vec<_>>();
+    let Some(open) = moon_args(bin, &args, Path::is_dir, Path::is_file) else { return false };
+    winrust_common::moon_explorer::open(&moon, &open.iter().map(String::as_str).collect::<Vec<_>>())
+}
+
+/// Moon Explorer's command line for ours. None = we open it ourselves: a server's share list, a phone, a path that is not there.
+fn moon_args(bin: bool, args: &[String], is_dir: impl Fn(&Path) -> bool, is_file: impl Fn(&Path) -> bool) -> Option<Vec<String>> {
+    if bin {
+        return Some(vec![winrust_common::RECYCLE_BIN.into()]);
+    }
+    let (path, select) = parse_start_path_with(args.iter().cloned(), Path::new(""));
+    if path.as_os_str().is_empty() || is_home(&path) {
+        return Some(vec![]);
+    }
+    if this_pc(&path) {
+        return Some(vec![winrust_common::THIS_PC.into()]);
+    }
+    let text = path.to_str()?.to_string();
+    let archive = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("zip"));
+    if !select && (is_dir(&path) || (archive && is_file(&path))) {
+        return Some(vec![text]);
+    }
+    (is_dir(&path) || is_file(&path)).then(|| vec![format!("/select,{text}")])
+}
+
+#[cfg(test)]
+mod moon_tests {
+    use super::*;
+
+    #[test]
+    fn folders_go_to_moon_explorer_and_the_rest_stays() {
+        let ask = |bin, args: &[&str]| {
+            let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+            moon_args(bin, &args, |p| p == Path::new(r"C:\Work"), |p| p.starts_with(r"C:\Work\"))
+        };
+        let some = |a: &[&str]| Some(a.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        assert_eq!(ask(true, &["--bin"]), some(&["shell:RecycleBinFolder"]));
+        assert_eq!(ask(false, &[]), some(&[]));
+        assert_eq!(ask(false, &["--new-window"]), some(&[]));
+        assert_eq!(ask(false, &[r"C:\Work"]), some(&[r"C:\Work"]));
+        assert_eq!(ask(false, &["--select", r"C:\Work\a b.txt"]), some(&[r"/select,C:\Work\a b.txt"]));
+        assert_eq!(ask(false, &[r#"/select,"C:\Work\a.txt""#]), some(&[r"/select,C:\Work\a.txt"]));
+        assert_eq!(ask(false, &[r"C:\Work\a.txt"]), some(&[r"/select,C:\Work\a.txt"]));
+        assert_eq!(ask(false, &[r"C:\Work\a.zip"]), some(&[r"C:\Work\a.zip"]));
+        assert_eq!(ask(false, &[r"C:\gone"]), None);
+        assert_eq!(ask(false, &[r"\server"]), None);
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 enum Forward { Continue, Launched, Failed }
 

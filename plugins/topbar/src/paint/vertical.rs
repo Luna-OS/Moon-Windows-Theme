@@ -17,7 +17,7 @@ pub(super) unsafe fn paint_vert(dc: HDC, cr: RECT, fonts: [HFONT; 4]) {
     let cx = (lft + rgt) / 2;
     let left = i18n::style::side() == i18n::style::Side::Left;
     let hot = HOT.get();
-    let active_bg = mix(pal().active, pal().accent, 0.12);
+    let active_bg = i18n::style::active_tile();
     let cell = |y: i32, len: i32| RECT { left: lft, top: y, right: rgt, bottom: y + len };
     let titles = side_titles();
 

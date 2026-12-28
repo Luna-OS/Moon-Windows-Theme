@@ -68,7 +68,7 @@ pub(crate) unsafe fn paint(hwnd: HWND) {
         ui.shape([d[0], d[1], d[2], d[1] + 3.0], 0.0, argb(ACCENT, 255));
         ui.text(&tf!("Настройки: {}", "{} settings", ar: "إعدادات {}", ja: "{} の設定", pt: "Configurações de {}", zh: "{} 设置", es: "Configuración de {}", de: "{}-Einstellungen", fr: "Paramètres de {}", tr: "{} ayarları", tw: "{} 設定", uk: "Налаштування: {}", pl: "{} – ustawienia", PLUGINS[i].title.get()), [d[0] + 24.0, d[1] + 22.0, d[2] - 24.0, d[1] + 50.0], 16.0, 600, TEXT, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
         let group = [d[0] + 24.0, d[1] + 72.0, d[2] - 24.0, d[1] + 72.0 + 64.0];
-        let inner = rgb(56, 56, 56);
+        let inner = rgb(36, 29, 69);
         ui.round(group, 3.0, inner, inner);
         let (sw, t) = (switch_box_row(w, two_rows, 0), group[1]);
         let (label, sub, on) = if PLUGINS[i].name == "rust-search" {
@@ -133,13 +133,13 @@ pub(crate) unsafe fn footer(ui: &Ui, s: &State, hover: Option<usize>) {
             Some(q) if !REMOVING_ALL.get() => (0.0, (q as f32 + 0.5) / s.steps.len() as f32),
             _ => ((-0.3 + 1.3 * clock(1400)).max(0.0), (1.3 * clock(1400)).min(1.0)),
         };
-        ui.shape([0.0, DESK_H, WIN_W, DESK_H + 5.0], 0.0, argb(rgb(52, 66, 82), 255));
+        ui.shape([0.0, DESK_H, WIN_W, DESK_H + 5.0], 0.0, argb(rgb(46, 38, 86), 255));
         ui.shape([WIN_W * a, DESK_H, WIN_W * b, DESK_H + 5.0], 0.0, argb(ACCENT, 255));
         return;
     }
     let lb = lang_box();
     let open = LANG_OPEN.get().is_some();
-    ui.round(lb, 4.0, if hot(ID_LANG) || open { rgb(38, 54, 72) } else { HEAD }, if open { LIT } else { rgb(82, 98, 116) });
+    ui.round(lb, 4.0, if hot(ID_LANG) || open { rgb(36, 29, 69) } else { HEAD }, if open { LIT } else { rgb(58, 49, 104) });
     ui.text(i18n::lang().name(), [lb[0] + 10.0, lb[1], lb[2] - 26.0, lb[3]], 13.0, 400, TEXT, left);
     ui.text_in(if open { "\u{E70D}" } else { "\u{E70E}" }, [lb[2] - 22.0, lb[1], lb[2] - 8.0, lb[3]], 9.0, 400, DIM, DT_RIGHT | DT_SINGLELINE | DT_VCENTER, icons); // the list opens upwards
     if let Some((id, label)) = secondary() {

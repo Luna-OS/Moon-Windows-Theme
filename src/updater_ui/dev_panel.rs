@@ -63,7 +63,7 @@ pub(super) unsafe fn paint_dev_rows(
         draw_txt(dc, title, [36.0, b[1] + 2.0, UW_W - 92.0, b[1] + 19.0], 12.2, 600, TEXT, DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
         draw_txt(dc, sub, [36.0, b[1] + 17.0, UW_W - 92.0, b[1] + 34.0], 10.6, 400, DIM, DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
         let tr = [UW_W - 76.0, b[1] + 9.0, UW_W - 36.0, b[1] + 27.0];
-        round_box(g, tr, 9.0, if on { ACCENT } else { rgb(70, 70, 70) }, if on { ACCENT } else { BORDER });
+        round_box(g, tr, 9.0, if on { ACCENT } else { rgb(58, 49, 104) }, if on { ACCENT } else { BORDER });
         let kx = if on { tr[2] - 11.0 } else { tr[0] + 11.0 };
         round_fill(g, [kx - 6.0, tr[1] + 3.0, kx + 6.0, tr[1] + 15.0], 6.0, TEXT);
     };
@@ -91,7 +91,7 @@ pub(super) unsafe fn paint_dev_rows(
         let has_commit = s.dev_manifest.is_some() || s.dev_build.is_some();
         let has_zip = s.dev_zip.is_some();
         let chip = |b: Box4, id: usize, label: &str, on: bool| {
-            let bg = if !on { rgb(44, 44, 44) } else if s.hover == Some(id) { lerp(PANEL, TEXT, 0.08) } else { PANEL };
+            let bg = if !on { rgb(30, 24, 56) } else if s.hover == Some(id) { lerp(PANEL, TEXT, 0.08) } else { PANEL };
             round_box(g, b, 5.0, bg, BORDER);
             draw_txt(dc, label, b, 11.0, 600, if on { TEXT } else { DIM }, DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
         };

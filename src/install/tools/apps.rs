@@ -44,29 +44,6 @@ pub(crate) fn ks_uninstall() -> Result<(), String> {
     tool_remove("rust-shortcuts")
 }
 
-/// rust-explorer as a plain file manager next to the Windows taskbar (#196): nothing replaced, no topbar needed.
-/// The copy has its own name: installing or removing it must not end the rust-explorer that is the shell.
-pub(crate) fn files_dir() -> PathBuf {
-    program_files().join("moonshell-files")
-}
-
-pub(crate) const FILES_EXE: &str = "rs-files.exe";
-
-pub(crate) fn files_install() -> Result<(), String> {
-    with_payload(&["rust-explorer.exe"], |d| {
-        let dst = files_dir().join(FILES_EXE);
-        i18n::proc::kill_exe(&dst);
-        fs::create_dir_all(files_dir()).map_err(|e| e.to_string())?;
-        put(&d.join("rust-explorer.exe"), &dst)?;
-        soft("MoonShell Explorer", shortcut(&start_lnk("MoonShell Explorer"), &dst, ""));
-        Ok(())
-    })
-}
-
-pub(crate) fn files_uninstall() -> Result<(), String> {
-    tool_remove("rust-explorer-app")
-}
-
 /// Also moves an old install out of the real WizTree's folder: the shortcut then points at the new place.
 pub(crate) fn wz_install() -> Result<(), String> {
     tool_install("wiztree.exe", &wz_dir(), Some("MoonShell Disk"))?;

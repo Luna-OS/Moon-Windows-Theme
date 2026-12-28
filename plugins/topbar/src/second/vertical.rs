@@ -192,7 +192,7 @@ pub(super) unsafe fn paint_vert(hwnd: HWND, dc: HDC, cr: RECT, fonts: [HFONT; 4]
             if att {
                 fill(dc, r, mix(pal().bg, pal().accent, 0.4), rad);
             } else if act {
-                fill(dc, r, mix(pal().active, pal().accent, 0.12), rad);
+                fill(dc, r, i18n::style::active_tile(), rad);
             } else {
                 let rest = crate::paint::side_button_bg(titles && i != 0 && !away && !b.wins.is_empty());
                 if rest != pal().bg {

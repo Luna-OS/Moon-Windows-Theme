@@ -48,7 +48,7 @@ pub(crate) use settings::{
     manual_check, probe_latest, set_autoupdate, set_notify_only, sync_dev_dl_helper,
     sync_updater_presence, tracked_version, updater_sync,
 };
-pub(crate) use release_targets::StaleCheck;
+pub(crate) use release_targets::{StaleCheck, download};
 pub(crate) use watch::{
     NEWER, autoupdate_watch, current, internet_online, look_for_update, NOTIFY_SUPPRESSED,
 };

@@ -77,7 +77,7 @@ impl Tool {
         match self {
             Tool::Search => pf(r"rs-search\rs.exe") || pf(r"rs-search\rs-launcher.exe"),
             Tool::Topbar => pf(r"topbar\topbar.exe") || user_bin("topbar.exe") || !crate::proc::pids("topbar.exe").is_empty(),
-            Tool::Explorer => pf(r"rust-explorer\rust-explorer.exe") || pf(r"moonshell-files\rs-files.exe") || user_bin("rust-explorer.exe"),
+            Tool::Explorer => pf(r"rust-explorer\rust-explorer.exe") || user_bin("rust-explorer.exe"),
             Tool::TaskMgr => pf(r"rtaskmgr\rtaskmgr-win32.exe"),
             Tool::PhotoView => pf(r"photoview\photoview.exe"),
             Tool::WizTree => {

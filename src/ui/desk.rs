@@ -1,8 +1,8 @@
 //! The page: a small Windows desktop. Every component is a window on it (topbar is the taskbar): a click swaps the grey
 use super::*;
 
-pub(crate) const LIT: u32 = rgb(255, 150, 125); // the accent as text on a dark ground
-pub(crate) const SOFT: u32 = rgb(222, 232, 242); // small text on the desktop and the footer
+pub(crate) const LIT: u32 = rgb(184, 171, 255); // the accent as text on a dark ground
+pub(crate) const SOFT: u32 = rgb(220, 214, 247); // small text on the desktop and the footer
 pub(crate) const INK: u32 = rgb(52, 59, 66); // text on a grey, not chosen part
 pub(crate) const GREY: u32 = rgb(154, 163, 173);
 
@@ -124,9 +124,27 @@ pub(super) fn secondary() -> Option<(usize, &'static str)> {
     }
 }
 
+/// The night sky behind everything: stars and a faint crescent, as on the Moon wallpapers.
+unsafe fn sky(ui: &Ui) {
+    use winrust_common::style;
+    ui.gradient([0.0, 0.0, DESK_W, DESK_H], rgb(14, 11, 31), rgb(47, 35, 128));
+    for s in style::sky(DESK_W, DESK_H, 0.8) {
+        ui.shape([s.x, s.y, s.x + s.size * 1.3, s.y + s.size * 1.3], s.size, argb(rgb(226, 220, 255), 50 + (150.0 * s.glow) as u8));
+    }
+    crescent_at(ui, 900.0, 500.0, 34.0, rgb(184, 171, 255), 150);
+}
+
+/// The crescent with its star, `r` big around (`x`, `y`).
+unsafe fn crescent_at(ui: &Ui, x: f32, y: f32, r: f32, color: u32, alpha: u8) {
+    use winrust_common::style::{crescent, star};
+    let at = |pts: Vec<(f32, f32)>| pts.into_iter().map(|(a, b)| (x + a, y + b)).collect::<Vec<_>>();
+    ui.polygon(&at(crescent(r)), argb(color, alpha));
+    ui.polygon(&at(star(r * 0.52, -r * 0.34, r * 0.34)), argb(TEXT, alpha));
+}
+
 pub(super) unsafe fn paint(ui: &Ui, hover: Option<usize>) {
     let s = State::read();
-    ui.gradient([0.0, 0.0, DESK_W, DESK_H], rgb(15, 42, 71), rgb(40, 112, 160));
+    sky(ui);
     for i in rows().filter(|&i| place(PLUGINS[i].name).is_some()) {
         window(ui, i, &s.look(i), hover == Some(ID_CHECK + i));
         if PLUGINS[i].name == "wintools" && s.page == 0 && !s.upd {
@@ -173,7 +191,7 @@ pub(crate) unsafe fn window(ui: &Ui, i: usize, l: &Look, hot: bool) {
     } else if hot {
         ui.shape(grow(2.0), 8.0, argb(rgb(255, 255, 255), 200));
     }
-    let (body, cap, fg) = if l.on { (rgb(28, 31, 34), ACCENT, ON_ACCENT) } else { (rgb(233, 236, 239), rgb(211, 216, 221), INK) };
+    let (body, cap, fg) = if l.on { (rgb(26, 21, 53), ACCENT, ON_ACCENT) } else { (rgb(233, 236, 239), rgb(211, 216, 221), INK) };
     // the caption: one line, or two when the name is long
     let name = p.title.get();
     let cap_r = b[2] - if p.settings { 49.0 } else { 25.0 };
@@ -191,7 +209,7 @@ pub(crate) unsafe fn window(ui: &Ui, i: usize, l: &Look, hot: bool) {
         ui.text(word, [b[0] + 6.0, b[3] - 21.0, b[2] - 6.0, b[3] - 4.0], 11.0, 600, word_color(l.on, bad), DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
     }
     if l.faded {
-        ui.shape(b, 7.0, argb(rgb(22, 62, 98), 170));
+        ui.shape(b, 7.0, argb(rgb(19, 15, 40), 170));
     }
 }
 
@@ -211,7 +229,7 @@ pub(crate) fn word_color(on: bool, bad: bool) -> u32 {
 pub(crate) unsafe fn taskbar(ui: &Ui, i: usize, s: &State, hover: Option<usize>) {
     let (l, b, icons) = (s.look(i), part_box("topbar"), winrust_common::style::icon_face());
     let hot = hover == Some(ID_CHECK + i);
-    let (bg, fg) = if l.on { (rgb(21, 24, 27), LIT) } else { (rgb(227, 232, 238), INK) };
+    let (bg, fg) = if l.on { (rgb(26, 21, 53), LIT) } else { (rgb(227, 232, 238), INK) };
     ui.shape(b, 0.0, argb(if hot { lerp(bg, GREY, 0.25) } else { bg }, 255));
     if l.now {
         ui.shape([b[0], b[1], b[2], b[1] + 3.0], 0.0, argb(rgb(255, 255, 255), 90 + (165.0 * pulse()) as u8));
@@ -221,6 +239,10 @@ pub(crate) unsafe fn taskbar(ui: &Ui, i: usize, s: &State, hover: Option<usize>)
     ui.text(&name, [40.0, b[1], 390.0, b[3]], 13.0, 600, fg, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     for (k, g) in ["\u{E80A}", "\u{E721}", "\u{E8B7}", "\u{E774}", "\u{E715}"].into_iter().enumerate() {
         let x = DESK_W / 2.0 + (k as f32 - 2.0) * 36.0;
+        if k == 0 && l.on {
+            crescent_at(ui, x, (b[1] + b[3]) / 2.0, 10.0, ACCENT, 255); // our Start button
+            continue;
+        }
         ui.text_in(g, [x - 14.0, b[1], x + 14.0, b[3]], 17.0, 400, fg, DT_CENTER | DT_VCENTER | DT_SINGLELINE, icons);
     }
     let gear = gear_box("topbar");
@@ -228,7 +250,7 @@ pub(crate) unsafe fn taskbar(ui: &Ui, i: usize, s: &State, hover: Option<usize>)
         ui.text(word, [600.0, b[1], gear[0] - 8.0, b[3]], 12.0, 600, word_color(l.on, bad), DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     }
     if l.faded {
-        ui.shape(b, 0.0, argb(rgb(22, 62, 98), 170));
+        ui.shape(b, 0.0, argb(rgb(19, 15, 40), 170));
     }
     if s.page == 0 && !s.upd {
         ui.text_in("\u{E713}", gear, 15.0, 400, if hover == Some(ID_GEAR + i) { ACCENT } else { fg }, DT_CENTER | DT_VCENTER | DT_SINGLELINE, icons);

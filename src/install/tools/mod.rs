@@ -117,7 +117,6 @@ pub(crate) fn tool_link(name: &str) -> Option<PathBuf> {
     let label = match name {
         "rust-settings" => "MoonShell Settings",
         "rust-shortcuts" => "MoonShell Shortcuts",
-        "rust-explorer-app" => "MoonShell Explorer",
         "wiztree" => "MoonShell Disk",
         "photoview" => "Photo viewer",
         _ => return None,

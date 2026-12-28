@@ -1,5 +1,7 @@
 # MoonShell: notes for coding agents
 
+Moon Shell is a fork of WinRust (tools/upstream_sync.py renames and merges it). Our own parts: the Moon style (`common/src/style/moon.rs`), `common/src/moon_explorer.rs`, `src/install/{moon,look}.rs`, `tools/moon-theme-remover`, `theme/`, `legacy/`.
+
 `plugin-launcher.exe` installs and removes plugins that replace parts of Windows. User docs: `README.md`, plans: `ROADMAP.md`.
 
 ## Read first, by task

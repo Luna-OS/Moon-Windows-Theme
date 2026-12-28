@@ -5,7 +5,8 @@
 .DESCRIPTION
     Liest das von install.ps1 angelegte Backup, wendet das vorher aktive Theme an,
     setzt alle geaenderten Registry-Werte zurueck und loescht die Moon-Dateien.
-    Die Windhawk-Mods werden nicht angefasst - die bitte in Windhawk deaktivieren.
+    Die Moon-Styles in Windhawk werden geleert und diese Mods ausgeschaltet; Windhawk selbst bleibt.
+    Laeuft auch in Moon-Theme-Remover.exe (tools/moon-theme-remover).
 #>
 [CmdletBinding()]
 param(
@@ -163,6 +164,70 @@ if ($schemes -and ($schemes.GetValue('') -eq '.Moon' -or (Test-Path $SoundBackup
 }
 if ($schemes) { $schemes.Close() }
 
+# 3c) Moon-Styles in Windhawk: Einstellungen leeren und die Mods ausschalten (Windhawk selbst bleibt)
+$MoonMods = @{
+    'windows-11-start-menu-styler'          = 'controlStyles', 'styleConstants', 'theme', 'themeResourceVariables'
+    'windows-11-taskbar-styler'             = 'controlStyles', 'styleConstants', 'theme', 'themeResourceVariables'
+    'windows-11-notification-center-styler' = 'controlStyles', 'styleConstants', 'theme', 'themeResourceVariables'
+    'windows-11-file-explorer-styler'       = 'controlStyles', 'styleConstants', 'theme', 'themeResourceVariables', 'backgroundTranslucentEffect'
+    'windows-11-settings-styler'            = 'controlStyles', 'styleConstants', 'theme', 'themeResourceVariables'
+    'translucent-windows'                   = 'RenderingMod', 'BackgroundEffects', 'FlyoutsEffects', 'RuledPrograms'
+}
+
+# Moon-Farben und -Adressen: nur Mods, in denen sie stehen, gehoeren zu Moon
+function Test-MoonStyle([string[]]$Values) {
+    [bool]($Values | Where-Object { $_ -match '130F28|1A1535|8E7CFF|B8ABFF|EEEAFF|Moon-Windows-Theme' } | Select-Object -First 1)
+}
+
+# Der Schluessel mit den Mods, schreibbar, oder $null (Windhawk fehlt oder ist die portable Version)
+function Open-WindhawkMods {
+    foreach ($dir in $env:ProgramFiles, ${env:ProgramFiles(x86)}) {
+        if (-not $dir) { continue }
+        $ini = Join-Path $dir 'Windhawk\windhawk.ini'
+        if (-not (Test-Path $ini)) { continue }
+        foreach ($line in Get-Content -Path $ini) {
+            if ($line -match '^\s*RegistryKey\s*=\s*([^\\]+)\\(.+?)\s*$') {
+                $sub = $Matches[2] + '\Engine\Mods'
+                $root = if ($Matches[1] -in 'HKCU', 'HKEY_CURRENT_USER') { [Microsoft.Win32.Registry]::CurrentUser } else { [Microsoft.Win32.Registry]::LocalMachine }
+                return $root.OpenSubKey($sub, $true)
+            }
+        }
+    }
+    [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SOFTWARE\Windhawk\Engine\Mods', $true)
+}
+
+function Clear-MoonMods($Mods) {
+    foreach ($id in $MoonMods.Keys) {
+        $mod = $Mods.OpenSubKey($id, $true)
+        if (-not $mod) { continue }
+        $settings = $mod.OpenSubKey('Settings', $true)
+        if ($settings) {
+            $names = @($settings.GetValueNames())
+            if (Test-MoonStyle ($names | ForEach-Object { [string]$settings.GetValue($_) })) {
+                foreach ($name in $names) {
+                    if ($MoonMods[$id] -contains ($name -split '[.\[]', 2)[0]) { $settings.DeleteValue($name, $false) }
+                }
+                $mod.SetValue('Disabled', 1, [Microsoft.Win32.RegistryValueKind]::DWord)
+                # Signal an die Windhawk-Engine: Einstellungen haben sich geaendert
+                $now = [int]([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() -band 0x7fffffff)
+                $mod.SetValue('SettingsChangeTime', $now, [Microsoft.Win32.RegistryValueKind]::DWord)
+                Write-Step "Windhawk: Moon-Style aus '$id' entfernt, Mod ausgeschaltet"
+            }
+            $settings.Close()
+        }
+        $mod.Close()
+    }
+}
+try {
+    $mods = Open-WindhawkMods
+    if ($mods) { Clear-MoonMods $mods; $mods.Close() }
+} catch { Write-Warning "Windhawk: $($_.Exception.Message)" }
+
+# 3d) Ohne Backup: "Immer Symbole statt Miniaturansichten" hatte Moon gesetzt
+if ($iconsRemoved -and -not ($entries | Where-Object { $_.Name -eq 'IconsOnly' })) {
+    Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name 'IconsOnly' -ErrorAction SilentlyContinue
+}
+
 # 4) Dateien loeschen
 if (-not $KeepFiles) {
     Write-Step 'Loesche Moon-Dateien ...'
@@ -185,5 +250,5 @@ if (-not $NoExplorerRestart) {
 
 Write-Host ''
 Write-Host '  Moon wurde entfernt.' -ForegroundColor Green
-Write-Host '  Denk daran, die Moon-Styles in den Windhawk-Mods zu entfernen oder die Mods zu deaktivieren.' -ForegroundColor DarkGray
+Write-Host '  Windhawk selbst ist noch installiert. Brauchst du es nicht mehr: Einstellungen > Apps.' -ForegroundColor DarkGray
 Write-Host ''

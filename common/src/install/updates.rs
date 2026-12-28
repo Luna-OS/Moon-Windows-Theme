@@ -7,10 +7,17 @@ pub const RELEASE_BASE: &str = "https://github.com/Luna-OS/Moon-Windows-Theme/re
 
 /// Releases carry x64 exes only. A build for another CPU must not take them: the updater would replace its native programs
 /// with emulated ones. Such a build is updated by building a newer one and running it.
-pub const RELEASES_FIT_CPU: bool = super::releases_fit_arch(std::env::consts::ARCH);
+pub const RELEASES_FIT_CPU: bool = RELEASES_SIGNED && super::releases_fit_arch(std::env::consts::ARCH);
+
+/// `update-key.pub` holds the key releases are signed with (`moonshell-sign keygen`). Until there is one the updater stays off:
+/// it installs nothing it cannot check.
+const RELEASES_SIGNED: bool = include_str!("../../../update-key.pub").len() >= 64;
 
 /// What the update checks answer when `RELEASES_FIT_CPU` is false.
 pub fn no_release_for_cpu() -> String {
+    if !RELEASES_SIGNED {
+        return t!("Автообновления ещё не настроены: новые версии на странице выпусков GitHub.", "Automatic updates are not set up yet: new versions are on the GitHub releases page.", de: "Automatische Updates sind noch nicht eingerichtet: Neue Versionen gibt es auf der GitHub-Release-Seite.").into();
+    }
     t!("Для ARM64 нет готовых выпусков: соберите новую версию из исходников.", "No ARM64 releases: build the newer version from source.", ar: "لا توجد إصدارات ARM64: ابنِ الإصدار الأحدث من المصدر.", ja: "ARM64 版のリリースはありません。新しいバージョンはソースからビルドしてください。", pt: "Não há versões para ARM64: compile a versão mais nova a partir do código-fonte.", zh: "没有 ARM64 版本：请从源代码构建新版本。", cs: "Pro ARM64 nejsou vydání: sestavte novější verzi ze zdrojového kódu.", es: "No hay versiones para ARM64: compila la versión nueva desde el código fuente.", de: "Keine ARM64-Releases: Die neuere Version aus dem Quellcode erstellen.", fr: "Pas de version ARM64 : compilez la nouvelle version à partir du code source.", tr: "ARM64 sürümü yok: yeni sürümü kaynak koddan derleyin.", tw: "沒有 ARM64 版本：請從原始碼建置新版本。", ko: "ARM64 릴리스가 없습니다. 새 버전은 소스에서 빌드하세요.", uk: "Для ARM64 немає готових випусків: зберіть нову версію з вихідного коду.", pl: "Brak wydań dla ARM64: zbuduj nowszą wersję ze źródeł.").into()
 }
 

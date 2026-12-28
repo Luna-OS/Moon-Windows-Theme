@@ -22,7 +22,7 @@ mod tests {
                 quoted => quoted.trim_matches('"'),
             })
             .collect();
-        assert!(names.contains(&"rust-explorer-app") && names.len() >= 12, "PLUGINS table not read: {names:?}");
+        assert!(names.contains(&"moon-explorer") && names.len() >= 12, "PLUGINS table not read: {names:?}");
         names
     }
 
@@ -41,7 +41,7 @@ mod tests {
             assert!(spaces.len() >= MIN_GAP, "too few spaces in {line:?}");
             assert_eq!(name.chars().count() + spaces.len(), expected_col, "misaligned column in {line:?}");
         }
-        assert!(formatted.iter().any(|l| l == "rust-explorer-app  não instalado"), "{formatted:?}");
+        assert!(formatted.iter().any(|l| l == "moon-explorer  não instalado"), "{formatted:?}");
     }
 
     #[test]

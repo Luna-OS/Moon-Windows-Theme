@@ -171,7 +171,7 @@ mod tests {
     fn update_all_skips_cleanup_extras_and_single_extra_needs_yes() {
         // (index, has_actions, updatable, installed)
         let plugins = [
-            (0, true, true, true),    // installed non-cleanup plugin (including wintools / rust-explorer-app) -> updated
+            (0, true, true, true),    // installed non-cleanup plugin (including wintools / moon-explorer) -> updated
             (1, true, true, false),   // not installed -> skipped
             (2, false, true, true),   // stub -> skipped
             (3, true, false, true),   // cleanup (debloat / purge) installed -> skipped by `update all`

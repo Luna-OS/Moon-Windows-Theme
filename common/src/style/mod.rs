@@ -17,6 +17,7 @@ mod font_probe;
 mod fonts;
 mod glass;
 mod menus;
+mod moon;
 mod own;
 mod palette;
 mod screens;
@@ -25,6 +26,7 @@ mod themes;
 mod windows_looks;
 mod classic;
 pub use classic::finish;
+pub use moon::{SkyStar, crescent, sky, star};
 
 pub use aurora::{argb, argb_u8, aurora_pixels, colorref_to_rgb};
 pub use backdrop::{backdrop, set_glass};
@@ -55,8 +57,7 @@ pub use menus::{
     high_contrast, menu_metrics, menu_metrics_for, menus, set_menu_theme, uxtheme_mode,
 };
 pub use own::{OwnStyle, set_own_style, tools_style, try_set_tools_style};
-pub use palette::{
-    BAD, COLOR_NAMES, GOOD, MAC_LIGHT, PALS, Pal, WARN, card, custom_colors, icon_ink, mix, on_accent, pal,
+pub use palette::{active_tile, BAD, COLOR_NAMES, GOOD, MAC_LIGHT, PALS, Pal, WARN, card, custom_colors, icon_ink, mix, on_accent, pal,
     reset_custom, rgb, set_custom_color, try_reset_custom, try_set_custom_color,
 };
 pub use screens::{Parts, ScreenDock, bar_screens, lend, save_screen_dock, screen_dock, screen_docks, shared_cfg, shared_parts};
@@ -91,9 +92,10 @@ pub enum Style {
     Mac,      // Oxid: a Liquid Glass dock hugging its icons, glass menus, Inter type
     Sakura,     // blush pink, light, with soft glows
     Lagoon,     // deep turquoise, dark, with soft glows
+    Moon,       // the Moon Windows theme: night blue, lilac, stars. The default
 }
 
-pub const ALL: [Style; 14] = [Style::Normal, Style::Terminal, Style::Dock, Style::Tiling, Style::Road, Style::Ruby, Style::Win98, Style::Win7, Style::Win7Dark, Style::Win11Light, Style::Win11Dark, Style::Mac, Style::Sakura, Style::Lagoon];
+pub const ALL: [Style; 15] = [Style::Normal, Style::Terminal, Style::Dock, Style::Tiling, Style::Road, Style::Ruby, Style::Win98, Style::Win7, Style::Win7Dark, Style::Win11Light, Style::Win11Dark, Style::Mac, Style::Sakura, Style::Lagoon, Style::Moon];
 
 impl Style {
     pub fn name(self) -> &'static str {
@@ -106,6 +108,7 @@ impl Style {
             Style::Ruby => "ruby",
             Style::Sakura => "sakura",
             Style::Lagoon => "lagoon",
+            Style::Moon => "moon",
             Style::Win98 => "win98",
             Style::Win7 => "win7",
             Style::Win7Dark => "win7-dark",
@@ -131,14 +134,15 @@ impl Style {
             Style::Mac => "Oxid",
             Style::Sakura => crate::t!("Сакура", "Sakura", ar: "ساكورا", ja: "さくら", pt: "Sakura", zh: "樱花", es: "Sakura", tw: "櫻花", uk: "Сакура", fr: "Sakura", de: "Sakura", tr: "Sakura", ko: "벚꽃", pl: "Sakura"),
             Style::Lagoon => crate::t!("Лагуна", "Lagoon", ar: "لاغون", ja: "ラグーン", pt: "Lagoa", zh: "泻湖", es: "Laguna", tw: "潟湖", uk: "Лагуна", fr: "Lagon", de: "Lagune", tr: "Lagün", ko: "라군", pl: "Laguna"),
+            Style::Moon => "Moon",
         }
     }
-    /// Unknown or empty text (no file yet, a hand edit) is the normal style.
+    /// Unknown or empty text (no file yet, a hand edit) is the Moon style.
     pub fn parse(s: &str) -> Style {
         if s.trim().eq_ignore_ascii_case("macos") {
             return Style::Mac; // what Oxid was called before it had a name
         }
-        ALL.into_iter().find(|v| v.name().eq_ignore_ascii_case(s.trim())).unwrap_or(Style::Normal)
+        ALL.into_iter().find(|v| v.name().eq_ignore_ascii_case(s.trim())).unwrap_or(Style::Moon)
     }
     /// Square corners everywhere: the user's choice, else the style's own.
     // only the terminal keeps the monospace, square look; tiling uses the same sans and rounded shapes as the rest
@@ -160,11 +164,12 @@ impl Style {
     pub fn mono(self) -> bool {
         self == Style::Terminal
     }
-    /// The colours of the soft glows of the two tinted styles; None for the others.
+    /// The colours of the soft glows of the tinted styles; None for the others.
     pub fn glows(self) -> Option<[u32; 3]> {
         match self {
             Style::Sakura => Some([rgb(255, 143, 189), rgb(196, 156, 255), rgb(255, 184, 150)]),
             Style::Lagoon => Some([rgb(20, 214, 190), rgb(36, 132, 224), rgb(110, 232, 170)]),
+            Style::Moon => Some([rgb(106, 87, 224), rgb(75, 58, 179), rgb(142, 124, 255)]),
             _ => None,
         }
     }
@@ -301,13 +306,13 @@ mod tests {
 
 
     #[test]
-    fn names_round_trip_and_junk_is_normal() {
+    fn names_round_trip_and_junk_is_moon() {
         for s in ALL {
             assert_eq!(Style::parse(s.name()), s);
         }
         assert_eq!(Style::parse(" Tiling\r\n"), Style::Tiling);
-        assert_eq!(Style::parse(""), Style::Normal);
-        assert_eq!(Style::parse("neon"), Style::Normal);
+        assert_eq!(Style::parse(""), Style::Moon);
+        assert_eq!(Style::parse("neon"), Style::Moon);
         assert_eq!(PALS.len(), ALL.len());
     }
 

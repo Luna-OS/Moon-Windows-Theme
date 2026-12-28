@@ -133,6 +133,18 @@ fn widget_install(src: &Path) {
     let _ = winrust_common::launch::program(&exe.to_string_lossy());
 }
 
+/// The Moon bar floats and lets a little of the desktop through. Written once, before the user has chosen anything.
+fn seed_moon_bar() {
+    let put_new = |p: PathBuf, text: &str| if !p.exists() {
+        let _ = p.parent().map(fs::create_dir_all);
+        let _ = fs::write(p, text);
+    };
+    put_new(program_data().join(r"MoonShell\bar-opacity.txt"), "85");
+    if let Some(d) = user_roaming_appdata() {
+        winrust_common::launch::as_user(|| put_new(d.join("topbar-float-dock.txt"), "1"));
+    }
+}
+
 pub(crate) fn bar_install() -> Result<(), String> {
     with_payload(&["topbar.exe", "rs-du.exe", "reshell.exe", "oxid-settings.exe", "view-bar-spotify.exe", "rusty-lyrics.exe"], |d| {
         fs::create_dir_all(bar_dir()).map_err(|e| e.to_string())?;
@@ -140,6 +152,7 @@ pub(crate) fn bar_install() -> Result<(), String> {
         put(&d.join("oxid-settings.exe"), &bar_dir().join("oxid-settings.exe"))?;
         widget_install(&d.join("view-bar-spotify.exe"));
         let dst = bar_dir().join("topbar.exe");
+        if !dst.is_file() { seed_moon_bar(); }
         let _ = run("taskkill", &["/f", "/im", "topbar.exe"]);
         put(&d.join("topbar.exe"), &dst)?;
         fs::create_dir_all(tm_dir()).map_err(|e| e.to_string())?;

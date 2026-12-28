@@ -46,12 +46,13 @@ use windows_sys::Win32::{
     UI::{Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
 };
 
-const BG: u32 = rgb(32, 32, 32); // the dialogs, charcoal
-const PANEL: u32 = rgb(40, 40, 40);
-const BORDER: u32 = rgb(62, 62, 62);
-const TEXT: u32 = rgb(240, 240, 240);
-const DIM: u32 = rgb(160, 160, 160);
-const ACCENT: u32 = rgb(118, 185, 0);
+// the colours of the Moon Windows theme (README)
+const BG: u32 = rgb(19, 15, 40); // the dialogs
+const PANEL: u32 = rgb(26, 21, 53);
+const BORDER: u32 = rgb(58, 49, 104);
+const TEXT: u32 = rgb(238, 234, 255);
+const DIM: u32 = rgb(171, 163, 214);
+const ACCENT: u32 = rgb(142, 124, 255);
 const GOOD: u32 = winrust_common::style::GOOD;
 const BAD: u32 = winrust_common::style::BAD;
 const WM_DONE: u32 = WM_APP + 1;
@@ -185,16 +186,28 @@ const PLUGINS: &[Plugin] = &[
         glyph: "\u{E765}", // keyboard
     },
     Plugin {
-        name: "rust-explorer-app",
-        title: Tr("Файловый менеджер", "File manager", "ファイル マネージャー", "Gerenciador de arquivos", "文件管理器"),
+        name: "moon-explorer",
+        title: Tr("Moon Explorer", "Moon Explorer", "Moon Explorer", "Moon Explorer", "Moon Explorer"),
         group: APPS,
-        desc: Tr("Только файловый менеджер rust-explorer: ярлык «MoonShell Explorer» в меню Пуск рядом с обычной панелью задач Windows. Проводник не заменяется, topbar не нужен.", "Just the rust-explorer file manager: a 'MoonShell Explorer' Start menu shortcut next to the regular Windows taskbar. Explorer is not replaced, topbar is not needed.", "ファイル マネージャー rust-explorer のみ: 通常の Windows タスク バーと一緒に使える「MoonShell Explorer」のスタート メニュー ショートカットです。エクスプローラーは置き換えず、topbar も不要です。", "Só o gerenciador de arquivos rust-explorer: um atalho 'MoonShell Explorer' no menu Iniciar, ao lado da barra de tarefas normal do Windows. O Explorer não é substituído e o topbar não é necessário.", "仅安装 rust-explorer 文件管理器：在开始菜单中添加「MoonShell Explorer」快捷方式，与常规 Windows 任务栏一起使用。不替换资源管理器，也不需要 topbar。"),
-        warn: Tr("Ничего системного не меняется: файл в Program Files и ярлык в меню Пуск.", "Nothing in the system changes: a file in Program Files and a Start menu shortcut.", "システムは何も変更しません: Program Files のファイルとスタート メニューのショートカットだけです。", "Nada no sistema muda: um arquivo em Arquivos de Programas e um atalho no menu Iniciar.", "不更改任何系统设置：仅在 Program Files 中放置文件并添加开始菜单快捷方式。"),
-        installed: || files_dir().join(FILES_EXE).is_file(),
-        actions: Some((files_install, files_uninstall)),
+        desc: Tr("Файловый менеджер Moon Explorer: вкладки, две панели, архивы как папки. Если его нет, он загружается с GitHub. MoonShell открывает папки в нём.", "The Moon Explorer file manager: tabs, dual panes, archives that open like folders. Downloaded from GitHub when it is missing. MoonShell opens folders in it.", "ファイル マネージャー Moon Explorer: タブ、2 ペイン、フォルダーのように開くアーカイブ。ない場合は GitHub からダウンロードします。MoonShell はフォルダーをこれで開きます。", "O gerenciador de arquivos Moon Explorer: abas, dois painéis, arquivos compactados que abrem como pastas. Baixado do GitHub se faltar. O MoonShell abre as pastas nele.", "Moon Explorer 文件管理器：标签页、双窗格、压缩包像文件夹一样打开。缺少时从 GitHub 下载。MoonShell 用它打开文件夹。"),
+        warn: Tr("Windows не меняется: Moon Explorer ставится в профиль пользователя и сам обновляется.", "Windows stays as it is: Moon Explorer is installed for your user and updates itself.", "Windows は変更されません: Moon Explorer はユーザー用にインストールされ、自動で更新されます。", "O Windows não muda: o Moon Explorer é instalado para o seu usuário e se atualiza sozinho.", "不更改 Windows：Moon Explorer 仅为当前用户安装，并会自行更新。"),
+        installed: mx_installed,
+        actions: Some((mx_install, mx_uninstall)),
         settings: false,
-        bulk: false, // an extra: never part of "install everything"
+        bulk: true,
         glyph: "\u{E8B7}", // folder
+    },
+    Plugin {
+        name: "moon-look",
+        title: Tr("Оформление Moon", "Moon Look", "Moon の外観", "Visual Moon", "Moon 外观"),
+        group: SHELL,
+        desc: Tr("Лунные обои, тёмный режим, лиловый акцент, значки папок и звуки для самой Windows.", "Moon wallpaper, dark mode, lilac accent, folder icons and sounds for Windows itself.", "Windows 自体に Moon の壁紙、ダーク モード、ライラックのアクセント、フォルダー アイコン、サウンドを適用します。", "Papel de parede Moon, modo escuro, destaque lilás, ícones de pasta e sons para o próprio Windows.", "为 Windows 本身应用 Moon 壁纸、深色模式、淡紫强调色、文件夹图标和声音。"),
+        warn: Tr("Обои, цвета, значки папок и звуки Windows изменятся. Прежние значения сохраняются и вернутся при удалении.", "The Windows wallpaper, colours, folder icons and sounds will change. The old values are saved and come back on uninstall.", "Windows の壁紙、色、フォルダー アイコン、サウンドが変わります。元の値は保存され、アンインストール時に戻ります。", "O papel de parede, as cores, os ícones de pasta e os sons do Windows vão mudar. Os valores antigos são salvos e voltam ao desinstalar.", "Windows 的壁纸、颜色、文件夹图标和声音将更改。旧值会保存，卸载时恢复。"),
+        installed: lk_installed,
+        actions: Some((lk_install, lk_uninstall)),
+        settings: false,
+        bulk: true,
+        glyph: "\u{E708}", // moon
     },
     Plugin {
         name: "wintools",

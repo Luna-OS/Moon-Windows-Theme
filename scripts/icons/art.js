@@ -7,6 +7,8 @@
     "debloat": "#22C55E", "oxid-settings": "#F97316", "purge": "#E11D48", "rs-du": "#06B6D4",
     "rs-shell": "#8B5CF6", "rtaskmgr": "#10B981", "rust-search": "#3B82F6"
   };
+  // the crescent and star of the Start button (plugins/topbar/src/paint/logo.rs), for the app itself
+  const MOON = "M55.88 39.40A25 25 0 1 1 33.76 7.06A20 20 0 1 0 55.88 39.40Z", MOON_STAR = "M54.00 23.50L47.04 25.54L45.00 32.50L42.96 25.54L36.00 23.50L42.96 21.46L45.00 14.50L47.04 21.46Z";
   function hexToRgb(h) {
     const n = parseInt(h.slice(1), 16);
     return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
@@ -183,11 +185,8 @@
             <path d="${HG_WINRUST}" fill="url(#a1_${u})" stroke="{{rim}}" stroke-width="1.2" stroke-linejoin="round"/>`;
         }
         return `
-          <rect x="8" y="8" width="22.5" height="22.5" rx="4" fill="url(#a2u_${u})"/>
-          <rect x="33.5" y="8" width="22.5" height="22.5" rx="4" fill="url(#a2u_${u})"/>
-          <rect x="8" y="33.5" width="22.5" height="22.5" rx="4" fill="url(#a2u_${u})"/>
-          <rect x="33.5" y="33.5" width="22.5" height="22.5" rx="4" fill="url(#a2u_${u})"/>
-          <path d="M12 10.2h14.5M37.5 10.2h14.5" stroke="{{onAcc}}" stroke-opacity="0.32" stroke-width="1.4" stroke-linecap="round"/>`;
+          <path d="${MOON}" fill="url(#a2u_${u})"/>
+          <path d="${MOON_STAR}" fill="{{ink}}"/>`;
       case "wiztree": return `
         <rect x="7" y="9" width="50" height="46" rx="8" fill="url(#a1_${u})" stroke="{{rim}}" stroke-width="1.2"/>
         <rect x="12" y="14" width="22" height="36" rx="4" fill="url(#a2_${u})"/>
@@ -299,10 +298,8 @@
             <path d="${HG_WINRUST}" fill="{{paper}}" stroke="{{rim}}" stroke-width="1.2" stroke-linejoin="miter"/>`);
         }
         return wrapC(u, `
-          <polygon points="11,8 30.5,8 30.5,30.5 8,30.5 8,11" fill="url(#c1u_${u})"/>
-          <polygon points="33.5,8 53,8 56,11 56,30.5 33.5,30.5" fill="url(#c1u_${u})"/>
-          <polygon points="8,33.5 30.5,33.5 30.5,56 11,56 8,53" fill="url(#c1u_${u})"/>
-          <polygon points="33.5,33.5 56,33.5 56,53 53,56 33.5,56" fill="url(#c1u_${u})"/>`);
+          <path d="${MOON}" fill="url(#c1u_${u})"/>
+          <path d="${MOON_STAR}" fill="{{ink}}"/>`);
       case "wiztree": return wrapC(u, `
         <polygon points="11,9 53,9 57,13 57,51 53,55 11,55 7,51 7,13" fill="{{paper}}" stroke="{{rim}}" stroke-width="1.3"/>
         <rect x="12" y="14" width="22" height="36" fill="url(#c1_${u})"/>

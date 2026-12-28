@@ -12,7 +12,7 @@ pub(super) fn targets(name: &str) -> Vec<PathBuf> {
         "rs-du.exe" => vec![tm_dir().join(name)],
         "debloat.exe" => vec![tm_dir().join(name), db_dir().join(name)],
         "topbar.exe" | "reshell.exe" | "oxid-settings.exe" | "rusty-lyrics.exe" => vec![bar_dir().join(name)],
-        "rust-explorer.exe" => vec![rx_dir().join(name), files_dir().join(FILES_EXE)],
+        "rust-explorer.exe" => vec![rx_dir().join(name)],
         "rs-shell.exe" => vec![rx_dir().join(name)],
         "rs-wallpaper.exe" => vec![st_dir().join(name)],
         "wintools.exe" => vec![wt_dir().join(name)],
@@ -34,7 +34,6 @@ pub(super) fn plugin_files(plugin: &str) -> Vec<(&'static str, PathBuf)> {
             v
         }
         "rust-explorer" => vec![("rust-explorer.exe", rx_dir().join("rust-explorer.exe")), ("rs-shell.exe", rx_dir().join("rs-shell.exe"))],
-        "rust-explorer-app" => vec![("rust-explorer.exe", files_dir().join(FILES_EXE))],
         "wintools" => vec![("wintools.exe", wt_dir().join("wintools.exe"))],
         "wiztree" => vec![("wiztree.exe", wz_dir().join("wiztree.exe"))],
         "photoview" => vec![("photoview.exe", pv_dir().join("photoview.exe"))],
@@ -97,6 +96,11 @@ impl StaleCheck {
         };
         engine::plugin_stale(&plugin_files(plugin), &mut expected, &mut installed)
     }
+}
+
+/// Downloads `url` (https only) to `dst`.
+pub(crate) fn download(url: &str, dst: &Path) -> Result<(), String> {
+    CurlTransport.fetch(url, dst)
 }
 
 /// curl.exe ships with Windows 10 1803+ and Windows 11 (schannel TLS, the system's certificates).
