@@ -41,7 +41,7 @@ mod tests {
             assert!(spaces.len() >= MIN_GAP, "too few spaces in {line:?}");
             assert_eq!(name.chars().count() + spaces.len(), expected_col, "misaligned column in {line:?}");
         }
-        assert!(formatted.iter().any(|l| l == "moon-explorer  não instalado"), "{formatted:?}");
+        assert!(formatted.iter().any(|l| l == "rust-shortcuts  não instalado"), "{formatted:?}");
     }
 
     #[test]
