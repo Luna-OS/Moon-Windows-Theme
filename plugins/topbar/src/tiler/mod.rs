@@ -5,12 +5,14 @@ use super::*;
 
 mod actions;
 mod anim;
+mod edge;
 mod layout;
 mod places;
 mod ring;
 mod store;
 mod windows;
 use layout::{Dir, Mode, RATIO, Rect, holds, neighbor, refused, resized};
+pub(crate) use edge::put_inside;
 use windows::*;
 use windows::give_back; // the taskbar has one of the same name
 use places::*;

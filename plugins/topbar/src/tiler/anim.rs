@@ -8,12 +8,16 @@ use std::time::{Duration, Instant};
 use windows_sys::Win32::Graphics::Dwm::DwmFlush;
 
 const GLIDE: Duration = Duration::from_millis(320);
+const SETTLE: Duration = Duration::from_millis(200); // a program takes its size a little after it was told
 
 struct Move {
     w: isize,
     from: Rect,
     to: Rect,
     start: Instant,
+    /// The place asked for and the monitor's work area: the window is looked at again when it has landed.
+    inside: Option<(Rect, Rect)>,
+    landed: bool,
 }
 
 struct Work {
@@ -58,6 +62,15 @@ pub(super) unsafe fn place(w: HWND, [l, t, r, b]: Rect) {
 
 /// Sends `w` (its outer rectangle) to `to`; at once when Windows' animation effects are off.
 pub(crate) unsafe fn glide(w: HWND, to: Rect) {
+    go(w, to, None);
+}
+
+/// As `glide`, and a window that turns out larger than `to` is moved back into the work area.
+pub(super) unsafe fn glide_inside(w: HWND, to: Rect, inside: (Rect, Rect)) {
+    go(w, to, Some(inside));
+}
+
+unsafe fn go(w: HWND, to: Rect, inside: Option<(Rect, Rect)>) {
     let mut r: RECT = zeroed();
     if GetWindowRect(w, &mut r) == 0 {
         return;
@@ -74,8 +87,10 @@ pub(crate) unsafe fn glide(w: HWND, to: Rect) {
     }
     if !i18n::motion::enabled() {
         place(w, to);
+        let now = Instant::now();
+        if inside.is_some() { work.moves.push(Move { w: w as isize, from: to, to, start: now.checked_sub(GLIDE).unwrap_or(now), inside, landed: false }); }
     } else if from != to || (r.right - r.left, r.bottom - r.top) != (to[2] - to[0], to[3] - to[1]) {
-        work.moves.push(Move { w: w as isize, from, to, start: Instant::now() });
+        work.moves.push(Move { w: w as isize, from, to, start: Instant::now(), inside, landed: false });
     }
     wake(&mut work);
 }
@@ -100,13 +115,28 @@ pub(super) fn ring(target: Option<(HWND, u32)>) {
     }
 }
 
+/// The window has landed: is it larger than its place, it goes back into the work area. Not when someone moved it since.
+unsafe fn settle(w: HWND, to: Rect, (want, work): (Rect, Rect)) {
+    let mut r: RECT = zeroed();
+    if GetWindowRect(w, &mut r) == 0 || [r.left, r.top] != [to[0], to[1]] { return; }
+    let [l, t, ..] = super::edge::kept_in(want, [r.right - r.left, r.bottom - r.top], work);
+    if [l, t] != [to[0], to[1]] { SetWindowPos(w, null_mut(), l, t, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS); }
+}
+
 /// One step of every glide; true while any is left. The lock is held: the calls only post to the windows.
 fn step() -> bool {
     let mut work = WORK.lock().unwrap();
-    work.moves.retain(|m| {
-        let t = m.start.elapsed().as_secs_f32() / GLIDE.as_secs_f32();
+    work.moves.retain_mut(|m| {
+        let gone = m.start.elapsed();
+        if gone > GLIDE + SETTLE {
+            if let Some(inside) = m.inside { unsafe { settle(m.w as HWND, m.to, inside) }; }
+            return false;
+        }
+        if m.landed { return true; }
+        let t = gone.as_secs_f32() / GLIDE.as_secs_f32();
         unsafe { place(m.w as HWND, between(m.from, m.to, ease(t))) };
-        t < 1.0 && unsafe { IsWindow(m.w as HWND) } != 0
+        m.landed = t >= 1.0;
+        (!m.landed || m.inside.is_some()) && unsafe { IsWindow(m.w as HWND) } != 0
     });
     !work.moves.is_empty()
 }

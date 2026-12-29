@@ -79,7 +79,7 @@ pub(super) unsafe fn put_now(w: HWND, to: Rect) {
 }
 
 /// The outer rectangle whose visible frame is `to`.
-unsafe fn framed_to(w: HWND, to: Rect) -> Option<Rect> {
+pub(super) unsafe fn framed_to(w: HWND, to: Rect) -> Option<Rect> {
     let (mut outer, seen): (RECT, RECT) = (zeroed(), frame(w));
     if GetWindowRect(w, &mut outer) == 0 {
         return None;

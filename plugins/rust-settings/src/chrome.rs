@@ -5,7 +5,7 @@ use super::*;
 
 const BTN_W: i32 = 46;
 const BTN_H: i32 = 34;
-const MIN: (i32, i32) = (680, 440); // the smallest window, logical px
+const MIN: (i32, i32) = (640, 440); // the smallest window, logical px: a third of a Full HD screen
 
 thread_local! {
     /// (the caption button under the pointer, the one held down) as HT* codes, 0: none.
