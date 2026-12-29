@@ -114,7 +114,7 @@ fn pinned_apps_keep_their_slot_on_each_bar() {
         }
     }
     assert_eq!(pick(&mirrored(), None, false, false), [0, 1, 2, 3, 4]);
-    assert_eq!(pick(&mirrored(), Some(M), false, false), [0, 1, 2, 4]);
+    assert_eq!(pick(&mirrored(), Some(M), false, false), [0, 1, 4], "pin 1 is open on the main bar only");
     // pin 1 runs on M: its running button takes pin 1's slot, and pin 2, open on O only, is not here
     assert_eq!(pick(&per_monitor(), Some(M), false, false), [0, 1, 5, 6]);
     assert_eq!(pick(&per_monitor(), Some(O), false, false), [0, 1, 7]);
