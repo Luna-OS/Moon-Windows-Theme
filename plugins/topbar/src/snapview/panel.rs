@@ -30,6 +30,7 @@ pub(crate) fn enabled() -> bool {
 
 /// Windows' own snap bar is there exactly while ours is not. The installer switched it off and gives the old value back.
 pub(crate) fn sync_windows_bar() {
+    unsafe { docking(true) };
     const KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
     let want = u32::from(!enabled());
     if i18n::reg::get_dword(KEY, "EnableSnapBar").unwrap_or(1) != want {
@@ -47,28 +48,40 @@ pub(crate) fn announce() {
     });
 }
 
-/// Is this Explorer's snap bar: at the top of the monitor, as wide as it and low? Task View and Alt+Tab share the class.
+/// Is this Explorer's snap bar: at the top of the monitor and not all of it? Its size differs between versions and scales.
 fn is_windows_bar(r: Rt, monitor: Rt) -> bool {
-    r.1 == monitor.1 && r.0 == monitor.0 && r.2 == monitor.2 && (r.3 - r.1) * 2 < monitor.3 - monitor.1
+    let middle = (r.0 + r.2) / 2;
+    (r.1 - monitor.1).abs() <= 2 && middle >= monitor.0 && middle < monitor.2 && (r.3 - r.1) * 10 < (monitor.3 - monitor.1) * 9
 }
 
 /// Explorer goes on showing its bar until the next sign-in, whatever `EnableSnapBar` says: it is hidden during the drag.
+/// Task View and Alt+Tab use such windows too, but never while a window is dragged.
 unsafe fn hide_windows_bar(monitor: Rt) {
-    let class = wide("XamlExplorerHostIslandWindow");
-    let mut w = null_mut();
-    loop {
-        w = FindWindowExW(null_mut(), w, class.as_ptr(), null());
-        if w.is_null() { return; }
-        let mut r = RECT::default();
-        if IsWindowVisible(w) != 0 && GetWindowRect(w, &mut r) != 0 && is_windows_bar(t(r), monitor) { ShowWindowAsync(w, SW_HIDE); }
+    for name in ["XamlExplorerHostIslandWindow", "XamlExplorerHostIslandWindow_WASDK", "Xaml_WindowedPopupClass"] {
+        let class = wide(name);
+        let mut w = null_mut();
+        loop {
+            w = FindWindowExW(null_mut(), w, class.as_ptr(), null());
+            if w.is_null() { break; }
+            let mut r = RECT::default();
+            if IsWindowVisible(w) != 0 && GetWindowRect(w, &mut r) != 0 && is_windows_bar(t(r), monitor) { ShowWindowAsync(w, SW_HIDE); }
+        }
     }
+}
+
+/// Windows' own docking of a dragged window, and its snap bar with it: off while Moon Snap does both, for this session only.
+/// `ours` false gives back what the user has set.
+pub(crate) unsafe fn docking(ours: bool) {
+    let user = i18n::reg::get_text(r"HKCU\Control Panel\Desktop", "DockMoving").is_none_or(|v| v != "0");
+    let on = !(ours && enabled()) && user;
+    SystemParametersInfoW(SPI_SETDOCKMOVING, u32::from(on), usize::from(on) as _, 0);
 }
 
 #[cfg(test)]
 #[test]
-fn only_the_low_strip_at_the_top_is_the_windows_bar() {
+fn only_a_strip_at_the_top_is_the_windows_bar() {
     let m = (0, 0, 1920, 1080);
-    assert!(is_windows_bar((0, 0, 1920, 360), m));
+    assert!(is_windows_bar((0, 0, 1920, 360), m) && is_windows_bar((0, 0, 1920, 640), m) && is_windows_bar((500, 1, 1400, 120), m));
     assert!(!is_windows_bar(m, m), "Task View");
     assert!(!is_windows_bar((400, 300, 1500, 700), m), "Alt+Tab");
     assert!(!is_windows_bar((1920, 0, 3840, 360), m), "another monitor's");

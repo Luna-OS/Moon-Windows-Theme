@@ -231,6 +231,7 @@ pub(super) fn run() {
         RegisterShellHookWindow(hwnd);
         hide_taskbar();
         lang::init(hwnd); refresh_lang();
+        snapview::panel::docking(true);
         snapview::panel::announce(); // the installer may have switched Windows' snap bar off
         listen_unlock(hwnd);
         place(hwnd);

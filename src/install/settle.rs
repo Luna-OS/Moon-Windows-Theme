@@ -60,6 +60,11 @@ pub(crate) fn snap_bar_off() -> Result<(), String> {
 }
 
 pub(crate) fn snap_bar_back() -> Result<(), String> {
+    let on = keyboard()?.replace(r"\Keyboard", r"\Desktop");
+    if reg_str(&on, "DockMoving").as_deref() != Some("0") {
+        // the bar switches this off for the session while Moon Snap runs, and may have been killed
+        unsafe { SystemParametersInfoW(SPI_SETDOCKMOVING, 1, 1 as _, 0) };
+    }
     let j = snap_journal()?;
     j.give_back()?;
     j.finish_if(true);

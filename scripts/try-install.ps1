@@ -105,6 +105,22 @@ if ($at -match 'XamlExplorerHostIslandWindow') { $bad += "Windows' snap bar show
 $r = [Drag]::Frame($h); Write-Host "dropped at $($r.l),$($r.t) - $($r.r),$($r.b)"
 $b = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
 if ([Math]::Abs($r.l - $b.Width / 2) -gt 2 -or [Math]::Abs($r.t - $b.Height / 2) -gt 2 -or [Math]::Abs($r.r - $b.Width) -gt 2) { $bad += "Moon Snap dropped the window at $($r.l),$($r.t) - $($r.r),$($r.b)" }
+# what Windows itself does without our bar, with its docking on and off: for the log only
+Get-Process topbar | Stop-Process -Force
+Add-Type 'using System; using System.Runtime.InteropServices; public static class Dock { [DllImport("user32.dll")] static extern bool SystemParametersInfoW(uint a, uint u, IntPtr p, uint f); [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] static extern bool Read(uint a, uint u, out int p, uint f); public static int Get() { int v; Read(0x90, 0, out v, 0); return v; } public static void Set(bool on) { SystemParametersInfoW(0x91, on ? 1u : 0u, (IntPtr)(on ? 1 : 0), 0); } }'
+Write-Host "docking while Moon Snap ran: $([Dock]::Get())"
+foreach ($on in $true, $false) {
+    [Dock]::Set($on)
+    [void][Drag]::MoveWindow($h, 600, 400, 700, 400, $true); [void][Drag]::SetForegroundWindow($h); Start-Sleep 1
+    [void][Drag]::SetCursorPos(900, 415); Start-Sleep -Milliseconds 300
+    [Drag]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
+    for ($y = 405; $y -ge 0; $y -= 15) { [void][Drag]::SetCursorPos(900, $y); Start-Sleep -Milliseconds 25 }
+    Start-Sleep -Milliseconds 800; Shot "0-windows-docking-$on"
+    Write-Host "docking $([Dock]::Get()):`n$([Under]::At(900, 5))"
+    [void][Drag]::SetCursorPos(900, 415); Start-Sleep -Milliseconds 300
+    [Drag]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 1
+}
+Restart-Bar 'bottom'
 Stop-Process $dragged -Force -ErrorAction SilentlyContinue
 # a message to one of our windows
 function Post([string]$Class, [uint32]$Msg, [int]$W) {

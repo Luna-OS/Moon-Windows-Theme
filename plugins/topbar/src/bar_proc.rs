@@ -259,6 +259,7 @@ pub(super) unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, l
             }
             second::release();
             release_host(hwnd); touchpad::give_back(); system_theme::restore();
+            snapview::panel::docking(false);
             show_taskbar(OLD_STATE.get());
             forget_taskbar_state();
             rec::finish(); // a recording's file does not play until it is closed
