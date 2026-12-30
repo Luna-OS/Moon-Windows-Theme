@@ -1,0 +1,58 @@
+/// The Windows tools it starts, and the environment they get.
+namespace purge
+
+/// The full path of a Windows tool: a `reg.exe` next to this program, or a moved `SystemRoot`, must not run elevated.
+/// A name that already carries a path is left alone.
+pub fn tool(name: str) -> str needs { Windows } {
+    if name.contains("\\") { return name.clone() }
+    let sys = Windows.folder(.System32)
+    if name == "powershell" { return "$sys\\WindowsPowerShell\\v1.0\\powershell.exe" }
+    if name.ends_with(".exe") { "$sys\\$name" } else { "$sys\\$name.exe" }
+}
+
+/// Variables with which .NET loads a DLL of somebody else's choice.
+pub fn loads_code(name: str) -> bool {
+    let n = std.text.ascii_lower_str(name)
+    n.starts_with("cor_") || n.starts_with("coreclr_") || n.starts_with("complus_") || n == "dotnet_startup_hooks" || n == "dotnet_additional_deps"
+}
+
+/// The environment of the tools. The user's own variables take the place of the system's, so an elevated run puts back what
+/// Windows says. PowerShell always gets the system's modules only: the user's come first and may be named like Windows' (`Appx`).
+pub fn trusted_env() -> Vec<str> needs { Windows, std.sys.Env } fails { std.Malformed } {
+    let sys = Windows.folder(.System32)
+    let pf = Windows.folder(.ProgramFiles)
+    let env = std.sys.Env.snapshot()
+    if Windows.elevated() {
+        for (k, _) in std.sys.Env.vars() {
+            if loads_code(k) { env = std.sys.EnvMap.unset(move env, k) }
+        }
+        let win = Windows.folder(.Windows)
+        let common = Windows.folder(.CommonFiles)
+        let data = Windows.folder(.ProgramData)
+        let real: [(str, str); 10] = [
+            ("SystemDrive", win[0..2].clone()), ("SystemRoot", win.clone()), ("windir", win.clone()), ("ComSpec", "$sys\\cmd.exe"),
+            ("ProgramFiles", pf.clone()), ("ProgramW6432", pf.clone()), ("CommonProgramFiles", common.clone()), ("CommonProgramW6432", common.clone()),
+            ("ProgramData", data.clone()), ("ALLUSERSPROFILE", data.clone()),
+        ]
+        for (k, v) in real { env = std.sys.EnvMap.set(move env, k, v)? }
+    }
+    env = std.sys.EnvMap.set(move env, "PSModulePath", "$sys\\WindowsPowerShell\\v1.0\\Modules;$pf\\WindowsPowerShell\\Modules")?
+    let out: Vec<str> = []
+    for e in std.sys.EnvMap.entries_bytes(env) { out.push("${std.text.from_utf8_lossy(e.key.view_of())}=${std.text.from_utf8_lossy(e.value.view_of())}") }
+    out
+}
+
+@derive(Eq, Show)
+pub struct Ran { ok: bool, out: str }
+
+pub fn run(name: str, args: [str]) -> Ran needs { Windows, std.sys.Env, std.sys.Process } {
+    let cmd = std.sys.command(tool(name))
+    for a in args { cmd.args.push(a.clone()) }
+    cmd.env = .Some(trusted_env() catch { std.Malformed { .. } => return Ran { ok: false, out: "" } })
+    let o = std.sys.Process.run_status(cmd) catch { std.sys.IoError { .. } => return Ran { ok: false, out: "" } }
+    Ran { ok: o.status == std.sys.Exit.Code { code: 0 }, out: o.stdout }
+}
+
+pub fn powershell(script: str) -> Ran needs { Windows, std.sys.Env, std.sys.Process } {
+    run("powershell", ["-NoProfile", "-NonInteractive", "-Command", script.clone()])
+}

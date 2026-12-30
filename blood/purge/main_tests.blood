@@ -1,0 +1,132 @@
+/// Whole runs against a made-up Windows: nothing real is asked, started or removed.
+namespace purge
+
+priv layer FakeWindows(admin: bool): Windows {
+    fn folder(which: Folder) -> str {
+        match which {
+            .Windows => "/w",
+            .System32 => "/w/System32",
+            .ProgramFilesX86 => "/x86",
+            .ProgramData => "/data",
+            _ => "/pf",
+        }
+    }
+    fn elevated() -> bool { admin }
+    fn display_language() -> u16 { 0x407 }
+    fn utf8_console() {}
+}
+
+/// Every command that was started, one line each.
+priv shareable service Started {
+    fn note(line: str)
+    fn all() -> Vec<str>
+}
+
+priv layer Notes: Started {
+    let lines: std.sync.Shared<std.sync.Mutex<Vec<str>>> = std.sync.Shared.new_mutex<Vec<str>>([])
+    fn note(line: str) { std.sync.Shared.with_mutex<Vec<str>, ()>(lines, |mut v: Vec<str>| -> () { v.push(line.clone()) }) }
+    fn all() -> Vec<str> { std.sync.Shared.with_mutex<Vec<str>, Vec<str>>(lines, |mut v: Vec<str>| -> Vec<str> { v.clone() }) }
+}
+
+priv layer FakeTools(code: u8): std.sys.Process needs { Started } {
+    fn run_status(cmd: std.sys.Command) -> std.sys.Output fails { std.sys.IoError } {
+        let line = "${cmd.program} ${std.text.join(cmd.args, " ")}"
+        Started.note(line)
+        let listing = line.contains("Get-AppxPackage")
+        let known = !line.contains("/Query") || line.contains("Consolidator")
+        let c: u8 = if listing { 0 } else if known { code } else { 1 }
+        let out = if listing { "appx|News_1|Microsoft.BingNews|False\nappx|Mail_1|Microsoft.OutlookForWindows|False\nprov|Clip_1|Clipchamp.Clipchamp\n" } else { "" }
+        std.sys.Output { status: std.sys.Exit.Code { code: c }, stdout: out, stderr: "" }
+    }
+    fn self_path() -> str fails { std.sys.IoError } { "" }
+    fn pid() -> u32 { 1 }
+    fn kill(_pid: u64, _sig: i32) fails { std.os.Errno } {}
+    fn ignore_sigpipe() {}
+    fn exit(_code: u8) {}
+}
+
+fn asked() -> Asked { Asked { onedrive: true, edge: true, all: false, lang: .En } }
+
+test "a dry run lists and removes nothing" {
+    provide { FakeWindows(true), Notes, FakeTools(0), std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture } {
+        plan(asked())
+        let out = std.sys.Stdio.Capture.stdout_text()?
+        assert out.contains("Microsoft.BingNews")
+        assert out.contains("2 app entries found")
+        assert out.contains("stays              Microsoft.OutlookForWindows")
+        assert out.contains("Consolidator")
+        assert !out.contains("QueueReporting")
+        for c in Started.all() { assert c.contains("Get-AppxPackage") || c.contains("/Query") }
+    }
+}
+
+test "only a typed YES removes" {
+    provide { FakeWindows(true), Notes, FakeTools(0), std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.Stdio.Capture.feed_text("yes\n\n")
+        ask(asked())?
+        assert std.sys.Stdio.Capture.stdout_text()?.contains("Nothing removed.")
+        for c in Started.all() { assert !c.contains("Remove-") && !c.contains("/Delete") }
+    }
+}
+
+test "an apply removes the junk, keeps the rest and logs it" {
+    provide { FakeWindows(true), Notes, FakeTools(0), std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture } {
+        apply(asked())?
+        let ran = std.text.join(Started.all(), "\n")
+        assert ran.contains("Remove-AppxPackage -Package 'News_1' -AllUsers -ErrorAction Stop")
+        assert ran.contains("Remove-AppxProvisionedPackage -Online -PackageName 'Clip_1' -ErrorAction Stop")
+        assert !ran.contains("Mail_1")
+        assert ran.contains(r"/Delete /TN \Microsoft\Windows\Customer Experience Improvement Program\Consolidator /F")
+        assert std.sys.Fs.read_text("/data\\moonshell-purge\\removed.txt")?.starts_with("app Microsoft.BingNews\nprovisioned Clipchamp.Clipchamp\ntask ")
+        assert std.sys.Stdio.Capture.stdout_text()?.contains("skip     Edge: not present")
+    }
+}
+
+test "what Windows refuses is counted and not logged" {
+    provide { FakeWindows(true), Notes, FakeTools(5), std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture } {
+        let r = try apply(asked())
+        assert r == .Err(Failed { text: "2 item(s) failed (run as administrator)" })
+        assert std.sys.Fs.read_text("/data\\moonshell-purge\\removed.txt")? == ""
+    }
+}
+
+test "tools come from System32 and a full path is left alone" {
+    provide { FakeWindows(true) } {
+        assert tool("reg") == "/w/System32\\reg.exe"
+        assert tool("schtasks.exe") == "/w/System32\\schtasks.exe"
+        assert tool("powershell") == "/w/System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+        assert tool(r"C:\Custom\OneDriveSetup.exe") == r"C:\Custom\OneDriveSetup.exe"
+    }
+}
+
+test "an elevated run does not trust the user's variables" {
+    provide { FakeWindows(true), std.sys.Env.Test } {
+        std.sys.Env.Test.set("SystemRoot", "evil")
+        std.sys.Env.Test.set("COR_PROFILER_PATH", "evil.dll")
+        std.sys.Env.Test.set("PSModulePath", "evil")
+        std.sys.Env.Test.set("PATH", "mine")
+        let env = trusted_env()?
+        assert env.contains("SystemRoot=/w")
+        assert env.contains("PATH=mine")
+        assert !std.text.join(env, "\n").contains("evil")
+    }
+}
+
+test "without rights the variables stay, but not the modules" {
+    provide { FakeWindows(false), std.sys.Env.Test } {
+        std.sys.Env.Test.set("SystemRoot", "mine")
+        std.sys.Env.Test.set("PSModulePath", "evil")
+        let env = trusted_env()?
+        assert env.contains("SystemRoot=mine")
+        assert !std.text.join(env, "\n").contains("evil")
+    }
+}
+
+test "the picked language wins over the Windows one" {
+    provide { FakeWindows(true), std.sys.MemFs } {
+        assert language() == .De
+        std.sys.Fs.make_dir_all("/data\\MoonShell")?
+        std.sys.Fs.write("/data\\MoonShell\\lang.txt", std.bytes.of_str("fr"))?
+        assert language() == .Fr
+    }
+}

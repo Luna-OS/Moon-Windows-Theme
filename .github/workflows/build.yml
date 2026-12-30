@@ -70,6 +70,41 @@ jobs:
       - name: Clippy and tests
         run: powershell -ExecutionPolicy Bypass -File scripts\check.ps1
 
+  # the programs already rewritten in Blood: tested, built, and compared with their Rust originals (not shipped yet)
+  blood:
+    if: github.workflow == 'build' # a pre-alpha compiler must not hold up a release
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      BLOOD_VERSION: 0.0.26
+      BLOOD_SHA256: 99ce754484151e748bb0a02d67c5e2889c25ba56f1b1a805a28bc4d96d3f3cbb
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: blood
+      - name: Blood compiler, checksum verified
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP\blood.zip"
+          Invoke-WebRequest "https://github.com/anomalyco/blood/releases/download/v$env:BLOOD_VERSION/blood-$env:BLOOD_VERSION-windows-x86_64.zip" -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $env:BLOOD_SHA256) { throw 'the Blood archive has another checksum' }
+          Expand-Archive $zip "$env:RUNNER_TEMP\blood"
+          $exe = Get-ChildItem "$env:RUNNER_TEMP\blood" -Recurse -Filter blood.exe | Select-Object -First 1
+          $exe.DirectoryName >> $env:GITHUB_PATH
+          'C:\Program Files\LLVM\bin' >> $env:GITHUB_PATH
+      - name: Test, build, compare with Rust
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
+          Enter-VsDevShell -VsInstallPath $vs -Arch amd64 -HostArch amd64 -SkipAutomaticLocation | Out-Null
+          scripts\check-blood.ps1 -Languages
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blood
+          path: target/blood/*.exe
+
   # a real install on the throwaway runner: pictures of the bar, Start and Settings, then everything removed again
   try:
     needs: build

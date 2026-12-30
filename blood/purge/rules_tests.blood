@@ -1,0 +1,75 @@
+namespace purge
+
+test "junk goes" {
+    for n in [
+        "Microsoft.BingNews", "Clipchamp.Clipchamp", "Microsoft.ZuneMusic", "MicrosoftTeams",
+        "king.com.CandyCrushSaga", "Microsoft.Windows.DevHome", "MicrosoftWindows.Client.WebExperience", "5319275A.Facebook",
+        "Facebook.Facebook", "Facebook.InstagramBeta", "4DF9E0F8.Netflix", "BytedancePte.Ltd.TikTok",
+        "7EE7776C.LinkedInforWindows", "AmazonVideo.PrimeVideo", "Facebook.Instagram", "9E2F88E3.TWITTER",
+        "9e2f88e3.twitter", "D5EA27B7.Duolingo-LearnLanguagesforFree", "Duolingo-LearnLanguagesforFree", "MSTeams",
+        "Disney.37853FC22B2CE",
+    ] { assert is_junk(n) }
+}
+
+test "the system and unrelated apps stay" {
+    for n in [
+        "Microsoft.WindowsStore", "windows.immersivecontrolpanel", "Microsoft.Windows.ShellExperienceHost", "Microsoft.Windows.StartMenuExperienceHost",
+        "Microsoft.WindowsCalculator", "Microsoft.XboxIdentityProvider", "MicrosoftWindows.Client.CBS", "Microsoft.VCLibs.140.00",
+        "Microsoft.Windows.Photos", "Facebook.Muse", "Contoso.NetflixRemote.Pro", "Contoso.NetflixRemote",
+        "Contoso.Netflix", "AnyDev.TwitterClient", "ThirdParty.FacebookDownloader", "Corp.LinkedInSync",
+        "App.DuolingoCards", "Dev.TikTokHelper", "Other.MicrosoftTeamsHelper", "MicrosoftTeamsHelper",
+        "Microsoft.PeopleExperienceHost",
+    ] { assert !is_junk(n) }
+}
+
+test "every everyday app and exception is really junk" {
+    for n in IN_USE { assert is_junk(n) }
+    for n in EXCEPTIONS { assert is_junk(n) }
+}
+
+test "everyday apps stay unless all is asked for" {
+    let items = parse("appx|a|Microsoft.OutlookForWindows|False\nappx|b|MSTeams|False\nappx|c|Microsoft.BingNews|False\nprov|d|Microsoft.ZuneMusic\nprov|e|Microsoft.ZuneVideo\n")
+    let go: Vec<str> = []
+    for i in items {
+        assert goes(i, true)
+        if goes(i, false) { go.push(i.name.clone()) }
+    }
+    assert items.len() == 5
+    assert go == ["Microsoft.BingNews", "Microsoft.ZuneVideo"]
+}
+
+test "the listing skips what cannot be removed and names with quotes" {
+    let items = parse("appx|Microsoft.BingNews_1_x64__8wekyb|Microsoft.BingNews|False\r\nappx|Microsoft.ZuneMusic_1|Microsoft.ZuneMusic|True\nprov|Clipchamp.Clipchamp_1|Clipchamp.Clipchamp\nprov|X'Y|Microsoft.BingNews\nappx|a|Microsoft.WindowsStore|False\nbroken\n")
+    assert items == [
+        Item { provisioned: false, id: "Microsoft.BingNews_1_x64__8wekyb", name: "Microsoft.BingNews" },
+        Item { provisioned: true, id: "Clipchamp.Clipchamp_1", name: "Clipchamp.Clipchamp" },
+    ]
+}
+
+test "the newest edge is found by number" {
+    assert newest(["140.0.3485.54", "140.0.3485.9"]) == .Some("140.0.3485.54")
+    assert newest(["99.0.1.1", "100.0.0.0", "SetupMetrics"]) == .Some("100.0.0.0")
+    assert newest([]) == .None
+}
+
+test "only real versions are versions" {
+    assert version("v0.8.9") == .Some([0, 8, 9])
+    for bad in ["", "v", "vv0.8.9", " 1.2", "1..2", "1.2-beta", "99999999999999999999999"] { assert version(bad) == .None }
+}
+
+test "the language comes from lang.txt or Windows" {
+    assert lang_of("\u{feff}de\r\n") == .De
+    assert lang_of("zh_TW") == .Tw
+    assert lang_of("zh-CN") == .Zh
+    assert lang_of("xx") == .En
+    assert lang_of_langid(0x407) == .De
+    assert lang_of_langid(0x404) == .Tw
+    assert lang_of_langid(0x804) == .Zh
+    assert lang_of_langid(0x409) == .En
+}
+
+test "a language without its own text shows the English one" {
+    assert text_removed(.Ko) == text_removed(.En)
+    assert text_a_task(.De, "T").contains("T")
+    assert text_no_undo(.De, "P").ends_with("P")
+}

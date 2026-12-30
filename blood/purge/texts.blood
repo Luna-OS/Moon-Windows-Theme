@@ -1,0 +1,485 @@
+/// Every text of the program. A language without its own shows the English one.
+namespace purge
+
+@derive(Copy, Eq, Show)
+pub enum Lang { En, Ru, Ja, Pt, Zh, Cs, Es, De, Fr, Tr, Tw, Ko, Uk, Ar, Pl }
+
+/// The language of a lang.txt line: `de`, `zh-CN`, `zh_TW`.
+pub fn lang_of(line: str) -> Lang {
+    let s = std.text.ascii_lower_str(line.replace("\u{feff}", "").trim()).replace("_", "-")
+    for p in ["zh-tw", "zh-hk", "zh-mo", "zh-hant"] {
+        if s.starts_with(p) { return .Tw }
+    }
+    let all: [(str, Lang); 13] = [
+        ("ru", .Ru), ("ja", .Ja), ("pt", .Pt), ("zh", .Zh), ("cs", .Cs), ("tr", .Tr), ("fr", .Fr),
+        ("de", .De), ("es", .Es), ("ko", .Ko), ("uk", .Uk), ("ar", .Ar), ("pl", .Pl),
+    ]
+    for (code, l) in all {
+        if s.starts_with(code) { return l }
+    }
+    .En
+}
+
+/// The language of a Windows LANGID, by its primary language (the low 10 bits).
+pub fn lang_of_langid(id: u16) -> Lang {
+    match id & 0x3FF {
+        0x19 => .Ru,
+        0x11 => .Ja,
+        0x16 => .Pt,
+        0x04 => match id >> 10 { 1 | 3 | 5 => .Tw, _ => .Zh }, // Taiwan, Hong Kong, Macau
+        0x05 => .Cs,
+        0x1F => .Tr,
+        0x0C => .Fr,
+        0x07 => .De,
+        0x0A => .Es,
+        0x12 => .Ko,
+        0x22 => .Uk,
+        0x01 => .Ar,
+        0x15 => .Pl,
+        _ => .En,
+    }
+}
+
+pub fn text_cannot_list(l: Lang) -> str {
+    match l {
+        .Ru => "не удалось получить список приложений (нужны права администратора)",
+        .Ar => "تعذّر سرد التطبيقات (شغّله كمسؤول)",
+        .Ja => "アプリの一覧を取得できません (管理者として実行してください)",
+        .Pt => "não foi possível listar os aplicativos (execute como administrador)",
+        .Zh => "无法列出应用（请以管理员身份运行）",
+        .Es => "no se pueden listar las aplicaciones (ejecuta como administrador)",
+        .De => "Apps können nicht aufgelistet werden (als Administrator ausführen)",
+        .Fr => "impossible de lister les applications (exécutez en tant qu’administrateur)",
+        .Tr => "uygulamalar listelenemedi (yönetici olarak aç)",
+        .Tw => "無法列出應用程式（請以系統管理員身分執行）",
+        .Uk => "не вдалося отримати список програм (потрібні права адміністратора)",
+        .Pl => "nie można wyświetlić listy aplikacji (uruchom jako administrator)",
+        _ => "cannot list apps (run as administrator)",
+    }
+}
+
+pub fn text_dry_run(l: Lang) -> str {
+    match l {
+        .Ru => "Пробный прогон: ничего не удаляется. --apply УДАЛЯЕТ НАВСЕГДА (отмены нет).\n",
+        .Ar => "التشغيل التجريبي: لا يُزال شيء. و--apply يزيله نهائيًا (بلا تراجع).\n",
+        .Ja => "確認のみ: 何も削除されません。--apply で完全に削除されます (元に戻せません)。\n",
+        .Pt => "Simulação: nada é removido. --apply REMOVE DEFINITIVAMENTE (não há como desfazer).\n",
+        .Zh => "试运行：不会移除任何内容。--apply 会永久移除（无法撤销）。\n",
+        .Es => "Simulación: no se quita nada. --apply lo QUITA PARA SIEMPRE (sin deshacer).\n",
+        .De => "Testlauf: Es wird nichts entfernt. --apply ENTFERNT DIES DAUERHAFT (nicht rückgängig zu machen).\n",
+        .Fr => "Simulation : rien n’est supprimé. --apply SUPPRIME DÉFINITIVEMENT (sans possibilité d’annulation).\n",
+        .Tr => "Deneme: hiçbir şey kaldırılmaz. --apply uygulamaları KALICI OLARAK SİLER (geri alınamaz).\n",
+        .Tw => "試執行：不會移除任何項目。--apply 將永久移除（無法復原）。\n",
+        .Uk => "Пробний прогін: нічого не видаляється. --apply ВИДАЛЯЄ НАЗАВЖДИ (скасувати неможливо).\n",
+        .Pl => "Próba na sucho: nic nie zostanie usunięte. --apply USUWA TO NA ZAWSZE (bez cofania).\n",
+        _ => "Dry run: nothing is removed. --apply REMOVES it FOR GOOD (no undo).\n",
+    }
+}
+
+pub fn text_app_installed(l: Lang, name: str) -> str {
+    match l {
+        .Ru => "  приложение (установлено)  ${name}",
+        .Ar => "  تطبيق (مثبّت)    ${name}",
+        .Ja => "  アプリ (インストール済み)  ${name}",
+        .Pt => "  app (instalado)    ${name}",
+        .Zh => "  应用（已安装）    ${name}",
+        .Es => "  app (instalada)    ${name}",
+        .De => "  App (installiert)     ${name}",
+        .Fr => "  application (installée)    ${name}",
+        .Tr => "  uygulama (yüklü)      ${name}",
+        .Tw => "  應用程式（已安裝）  ${name}",
+        .Uk => "  програма (встановлено)  ${name}",
+        .Pl => "  aplikacja (zainstalowana)  ${name}",
+        _ => "  app (installed)    ${name}",
+    }
+}
+
+pub fn text_app_provisioned(l: Lang, name: str) -> str {
+    match l {
+        .Ru => "  приложение (подготовлено)  ${name}",
+        .Ar => "  تطبيق (مُجهّز)  ${name}",
+        .Ja => "  アプリ (プロビジョニング済み)  ${name}",
+        .Pt => "  app (provisionado) ${name}",
+        .Zh => "  应用（预置）      ${name}",
+        .Es => "  app (en imagen)    ${name}",
+        .De => "  App (bereitgestellt)  ${name}",
+        .Fr => "  application (préinstallée)  ${name}",
+        .Tr => "  uygulama (ön yüklü)   ${name}",
+        .Tw => "  應用程式（預載）    ${name}",
+        .Uk => "  програма (підготовлено)  ${name}",
+        .Pl => "  aplikacja (przygotowana)   ${name}",
+        _ => "  app (provisioned)  ${name}",
+    }
+}
+
+pub fn text_entries_found(l: Lang, n: u64) -> str {
+    match l {
+        .Ru => "  найдено записей приложений: ${n}",
+        .Ar => "  عُثر على ${n} من إدخالات التطبيقات",
+        .Ja => "  アプリのエントリが ${n} 件見つかりました",
+        .Pt => "  ${n} entradas de aplicativos encontradas",
+        .Zh => "  找到 ${n} 个应用条目",
+        .Es => "  ${n} entradas de aplicaciones encontradas",
+        .De => "  ${n} App-Einträge gefunden",
+        .Fr => "  ${n} entrées d’applications trouvées",
+        .Tr => "  ${n} uygulama girdisi bulundu",
+        .Tw => "  找到 ${n} 個應用程式項目",
+        .Uk => "  знайдено записів програм: ${n}",
+        .Pl => "  znalezione wpisy aplikacji: ${n}",
+        _ => "  ${n} app entries found",
+    }
+}
+
+pub fn text_stays(l: Lang, n: str) -> str {
+    match l {
+        .Ru => "  остаётся           ${n}",
+        .Ar => "  يبقى               ${n}",
+        .Ja => "  残す               ${n}",
+        .Pt => "  fica               ${n}",
+        .Zh => "  保留               ${n}",
+        .Es => "  se queda           ${n}",
+        .De => "  bleibt             ${n}",
+        .Fr => "  conservée          ${n}",
+        .Tr => "  kalır              ${n}",
+        .Tw => "  保留               ${n}",
+        .Uk => "  залишається        ${n}",
+        .Pl => "  zostaje            ${n}",
+        _ => "  stays              ${n}",
+    }
+}
+
+pub fn text_stays_why(l: Lang) -> str {
+    match l {
+        .Ru => "  Этими приложениями часто пользуются, поэтому они остаются. Чтобы удалить и их, добавьте --all.",
+        .Ar => "  هذه تطبيقات يكثر استخدامها، لذلك تبقى. أضف --all لإزالتها أيضًا.",
+        .Ja => "  よく使われるアプリなので残します。これらも削除するには --all を付けてください。",
+        .Pt => "  Esses aplicativos são muito usados, por isso ficam. Adicione --all para removê-los também.",
+        .Zh => "  这些应用很常用，因此会保留。如需一并移除，请加上 --all。",
+        .Es => "  Estas aplicaciones se usan a menudo, por eso se quedan. Añade --all para quitarlas también.",
+        .De => "  Diese Apps werden oft benutzt und bleiben deshalb. Mit --all werden auch sie entfernt.",
+        .Fr => "  Ces applications sont souvent utilisées, elles sont donc conservées. Ajoutez --all pour les supprimer aussi.",
+        .Tr => "  Bu uygulamalar sık kullanıldığı için kalır. Onları da kaldırmak için --all ekleyin.",
+        .Tw => "  這些應用程式很常用，因此會保留。若要一併移除，請加上 --all。",
+        .Uk => "  Цими програмами часто користуються, тому вони залишаються. Щоб видалити і їх, додайте --all.",
+        .Pl => "  Tych aplikacji ludzie często używają, więc zostają. Dodaj --all, aby usunąć także je.",
+        _ => "  People often use these apps, so they stay. Add --all to remove them too.",
+    }
+}
+
+pub fn text_a_task(l: Lang, t: str) -> str {
+    match l {
+        .Ru => "  задача             ${t}",
+        .Ar => "  مهمة               ${t}",
+        .Ja => "  タスク             ${t}",
+        .Pt => "  tarefa             ${t}",
+        .Zh => "  任务               ${t}",
+        .Es => "  tarea              ${t}",
+        .De => "  Aufgabe               ${t}",
+        .Fr => "  tâche              ${t}",
+        .Tr => "  görev                 ${t}",
+        .Tw => "  排程工作            ${t}",
+        .Uk => "  завдання           ${t}",
+        .Pl => "  zadanie            ${t}",
+        _ => "  task               ${t}",
+    }
+}
+
+pub fn text_onedrive_at(l: Lang, p: str) -> str {
+    match l {
+        .Ru => "  OneDrive           ${p}",
+        .Ar => "  OneDrive           ${p}",
+        .Ja => "  OneDrive           ${p}",
+        .Pt => "  OneDrive           ${p}",
+        .Zh => "  OneDrive           ${p}",
+        .Es => "  OneDrive           ${p}",
+        .De => "  OneDrive              ${p}",
+        .Tr => "  OneDrive             ${p}",
+        .Tw => "  OneDrive            ${p}",
+        .Uk => "  OneDrive           ${p}",
+        .Pl => "  OneDrive           ${p}",
+        _ => "  OneDrive           ${p}",
+    }
+}
+
+pub fn text_not_present(l: Lang) -> str {
+    match l {
+        .Ru => "не найден",
+        .Ar => "غير موجود",
+        .Ja => "見つかりません",
+        .Pt => "não encontrado",
+        .Zh => "未安装",
+        .Es => "no existe",
+        .De => "nicht vorhanden",
+        .Fr => "absent",
+        .Tr => "mevcut değil",
+        .Tw => "未安裝",
+        .Uk => "не знайдено",
+        .Pl => "nie istnieje",
+        _ => "not present",
+    }
+}
+
+pub fn text_edge_at(l: Lang, p: str) -> str {
+    match l {
+        .Ru => "  Edge               ${p}",
+        .Ar => "  Edge               ${p}",
+        .Ja => "  Edge               ${p}",
+        .Pt => "  Edge               ${p}",
+        .Zh => "  Edge               ${p}",
+        .Es => "  Edge               ${p}",
+        .De => "  Edge                  ${p}",
+        .Tr => "  Edge                 ${p}",
+        .Tw => "  Edge                ${p}",
+        .Uk => "  Edge               ${p}",
+        .Pl => "  Edge               ${p}",
+        _ => "  Edge               ${p}",
+    }
+}
+
+pub fn text_no_folder(l: Lang, p: str, e: str) -> str {
+    match l {
+        .Ru => "${p}: ${e} (нужны права администратора)",
+        .Ar => "${p}: ${e} (شغّله كمسؤول)",
+        .Ja => "${p}: ${e} (管理者として実行してください)",
+        .Pt => "${p}: ${e} (execute como admin)",
+        .Zh => "${p}: ${e}（请以管理员身份运行）",
+        .Es => "${p}: ${e} (ejecuta como administrador)",
+        .De => "${p}: ${e} (als Administrator ausführen)",
+        .Fr => "${p} : ${e} (exécutez en tant qu’administrateur)",
+        .Tr => "${p}: ${e} (yönetici olarak aç)",
+        .Tw => "${p}: ${e}（請以系統管理員身分執行）",
+        .Uk => "${p}: ${e} (потрібні права адміністратора)",
+        .Pl => "${p}: ${e} (uruchom jako administrator)",
+        _ => "${p}: ${e} (run as admin)",
+    }
+}
+
+pub fn text_removed(l: Lang) -> str {
+    match l {
+        .Ru => "удалено",
+        .Ar => "أُزيل",
+        .Ja => "削除しました",
+        .Pt => "removido",
+        .Zh => "已移除",
+        .Es => "quitado",
+        .De => "entfernt",
+        .Fr => "supprimé",
+        .Tr => "kaldırıldı",
+        .Tw => "已移除",
+        .Uk => "видалено",
+        .Pl => "usunięto",
+        _ => "removed",
+    }
+}
+
+pub fn text_failed(l: Lang) -> str {
+    match l {
+        .Ru => "ОШИБКА ",
+        .Ar => "فشل ",
+        .Ja => "失敗   ",
+        .Pt => "FALHOU ",
+        .Zh => "失败   ",
+        .Es => "FALLÓ",
+        .De => "FEHLER ",
+        .Fr => "ÉCHEC ",
+        .Tr => "BAŞARISIZ ",
+        .Tw => "失敗   ",
+        .Uk => "ПОМИЛКА ",
+        .Pl => "BŁĄD ",
+        _ => "FAILED ",
+    }
+}
+
+pub fn text_did_app(l: Lang, name: str) -> str {
+    match l {
+        .Ru => "приложение ${name}",
+        .Ar => "تطبيق ${name}",
+        .Ja => "アプリ ${name}",
+        .Pt => "app ${name}",
+        .Zh => "应用 ${name}",
+        .Es => "aplicación ${name}",
+        .De => "App ${name}",
+        .Fr => "application ${name}",
+        .Tr => "uygulama ${name}",
+        .Tw => "應用程式 ${name}",
+        .Uk => "програма ${name}",
+        .Pl => "aplikacja ${name}",
+        _ => "app ${name}",
+    }
+}
+
+pub fn text_did_provisioned(l: Lang, name: str) -> str {
+    match l {
+        .Ru => "подготовлено ${name}",
+        .Ar => "مُجهّز ${name}",
+        .Ja => "プロビジョニング ${name}",
+        .Pt => "provisionado ${name}",
+        .Zh => "预置应用 ${name}",
+        .Es => "en imagen ${name}",
+        .De => "bereitgestellt ${name}",
+        .Fr => "application préinstallée ${name}",
+        .Tr => "ön yüklü ${name}",
+        .Tw => "預載應用程式 ${name}",
+        .Uk => "підготовлено ${name}",
+        .Pl => "przygotowana ${name}",
+        _ => "provisioned ${name}",
+    }
+}
+
+pub fn text_did_task(l: Lang, t: str) -> str {
+    match l {
+        .Ru => "задача ${t}",
+        .Ar => "مهمة ${t}",
+        .Ja => "タスク ${t}",
+        .Pt => "tarefa ${t}",
+        .Zh => "任务 ${t}",
+        .Es => "tarea ${t}",
+        .De => "Aufgabe ${t}",
+        .Fr => "tâche ${t}",
+        .Tr => "görev ${t}",
+        .Tw => "排程工作 ${t}",
+        .Uk => "завдання ${t}",
+        .Pl => "zadanie ${t}",
+        _ => "task ${t}",
+    }
+}
+
+pub fn text_skip_onedrive(l: Lang) -> str {
+    match l {
+        .Ru => "пропуск  OneDrive: не найден",
+        .Ar => "تخطٍّ     OneDrive: غير موجود",
+        .Ja => "スキップ OneDrive: 見つかりません",
+        .Pt => "pular    OneDrive: não encontrado",
+        .Zh => "跳过     OneDrive：未安装",
+        .Es => "omite    OneDrive: no existe",
+        .De => "überspr. OneDrive: nicht vorhanden",
+        .Fr => "ignoré     OneDrive : absent",
+        .Tr => "atla     OneDrive: mevcut değil",
+        .Tw => "略過     OneDrive：未安裝",
+        .Uk => "пропуск  OneDrive: не знайдено",
+        .Pl => "pominięto OneDrive: nie istnieje",
+        _ => "skip     OneDrive: not present",
+    }
+}
+
+pub fn text_did_edge(l: Lang) -> str {
+    match l {
+        .Ru => "Edge (по возможности, Windows может отказать)",
+        .Ar => "Edge (أفضل جهد ممكن، وقد يرفض Windows)",
+        .Ja => "Edge (可能な範囲で。Windows が拒否することがあります)",
+        .Pt => "Edge (melhor esforço, o Windows pode recusar)",
+        .Zh => "Edge（尽力而为，Windows 可能会拒绝）",
+        .Es => "Edge (con lo que se pueda, Windows puede negarse)",
+        .De => "Edge (nach Möglichkeit, Windows kann es verweigern)",
+        .Fr => "Edge (dans la mesure du possible, Windows peut refuser)",
+        .Tr => "Edge (mümkünse kaldırılır, Windows reddedebilir)",
+        .Tw => "Edge（盡力嘗試，Windows 可能會拒絕）",
+        .Uk => "Edge (за можливості, Windows може відмовити)",
+        .Pl => "Edge (próba, Windows może odmówić)",
+        _ => "Edge (best effort, Windows may refuse)",
+    }
+}
+
+pub fn text_skip_edge(l: Lang) -> str {
+    match l {
+        .Ru => "пропуск  Edge: не найден",
+        .Ar => "تخطٍّ     Edge: غير موجود",
+        .Ja => "スキップ Edge: 見つかりません",
+        .Pt => "pular    Edge: não encontrado",
+        .Zh => "跳过     Edge：未安装",
+        .Es => "omite    Edge: no existe",
+        .De => "überspr. Edge: nicht vorhanden",
+        .Fr => "ignoré     Edge : absent",
+        .Tr => "atla     Edge: mevcut değil",
+        .Tw => "略過     Edge：未安裝",
+        .Uk => "пропуск  Edge: не знайдено",
+        .Pl => "pominięto Edge: nie istnieje",
+        _ => "skip     Edge: not present",
+    }
+}
+
+pub fn text_no_undo(l: Lang, p: str) -> str {
+    match l {
+        .Ru => "\nОтменить это нельзя. Журнал удалённого: ${p}",
+        .Ar => "\nلا يمكن التراجع عن هذا. سجل بما أُزيل: ${p}",
+        .Ja => "\nこの操作は元に戻せません。削除したもののログ: ${p}",
+        .Pt => "\nIsto não pode ser desfeito. Registro do que foi removido: ${p}",
+        .Zh => "\n此操作无法撤销。已移除内容的日志：${p}",
+        .Es => "\nEsto no se puede deshacer. Registro de lo que se quitó: ${p}",
+        .De => "\nDas lässt sich nicht rückgängig machen. Protokoll der entfernten Elemente: ${p}",
+        .Fr => "\nCette opération est irréversible. Journal des éléments supprimés : ${p}",
+        .Tr => "\nBu işlem geri alınamaz. Kaldırılanların günlüğü: ${p}",
+        .Tw => "\n此操作無法復原。已移除項目的記錄檔：${p}",
+        .Uk => "\nСкасувати це не можна. Журнал видаленого: ${p}",
+        .Pl => "\nTego nie można cofnąć. Dziennik usuniętych elementów: ${p}",
+        _ => "\nThis cannot be undone. A log of what was removed: ${p}",
+    }
+}
+
+pub fn text_items_failed(l: Lang, n: u64) -> str {
+    match l {
+        .Ru => "не удалось выполнить: ${n} (нужны права администратора)",
+        .Ar => "فشل ${n} عنصر (شغّله كمسؤول)",
+        .Ja => "${n} 件失敗しました (管理者として実行してください)",
+        .Pt => "${n} item(ns) falharam (execute como administrador)",
+        .Zh => "${n} 项失败（请以管理员身份运行）",
+        .Es => "fallaron ${n} elemento(s) (ejecuta como administrador)",
+        .De => "${n} Element(e) fehlgeschlagen (als Administrator ausführen)",
+        .Fr => "${n} élément(s) en échec (exécutez en tant qu’administrateur)",
+        .Tr => "${n} öğe başarısız (yönetici olarak aç)",
+        .Tw => "${n} 個項目失敗（請以系統管理員身分執行）",
+        .Uk => "не вдалося виконати: ${n} (потрібні права адміністратора)",
+        .Pl => "Nieudane elementy: ${n} (uruchom jako administrator)",
+        _ => "${n} item(s) failed (run as administrator)",
+    }
+}
+
+pub fn text_ask(l: Lang) -> str {
+    match l {
+        .Ru => "\nЭто УДАЛИТ эти приложения НАВСЕГДА, отмены нет. Введите YES, чтобы продолжить: ",
+        .Ar => "\nهذا يزيل التطبيقات أعلاه نهائيًا، ولا تراجع. اكتب YES للمتابعة: ",
+        .Ja => "\n上記のアプリを完全に削除します。元に戻せません。続けるには YES と入力してください: ",
+        .Pt => "\nIsto REMOVE os aplicativos acima DEFINITIVAMENTE, não há como desfazer. Digite YES para continuar: ",
+        .Zh => "\n这将永久删除上面的应用，无法撤销。输入 YES 继续: ",
+        .Es => "\nEsto QUITARÁ las aplicaciones anteriores PARA SIEMPRE; no se puede deshacer. Escribe YES para continuar: ",
+        .De => "\nDadurch werden die obigen Apps ENDGÜLTIG ENTFERNT; dies lässt sich nicht rückgängig machen. Geben Sie YES ein, um fortzufahren: ",
+        .Tw => "\n這將永久移除上述應用程式，且無法復原。請輸入 YES 以繼續: ",
+        .Uk => "\nЦе НАЗАВЖДИ ВИДАЛИТЬ зазначені вище програми, скасувати дію неможливо. Введіть YES, щоб продовжити: ",
+        .Pl => "\nTo USUWA powyższe aplikacje NA ZAWSZE, bez możliwości cofnięcia. Wpisz YES, aby kontynuować: ",
+        _ => "\nThis REMOVES the apps above FOR GOOD, there is no undo. Type YES to continue: ",
+    }
+}
+
+pub fn text_nothing_removed(l: Lang) -> str {
+    match l {
+        .Ru => "Ничего не удалено.",
+        .Ar => "لم يُزَل شيء.",
+        .Ja => "何も削除されませんでした。",
+        .Pt => "Nada foi removido.",
+        .Zh => "未移除任何内容。",
+        .Es => "No se quitó nada.",
+        .De => "Nichts entfernt.",
+        .Fr => "Aucun élément supprimé.",
+        .Tr => "Hiçbir şey kaldırılmadı.",
+        .Tw => "未移除任何項目。",
+        .Uk => "Нічого не видалено.",
+        .Pl => "Nic nie usunięto.",
+        _ => "Nothing removed.",
+    }
+}
+
+pub fn text_press_enter(l: Lang) -> str {
+    match l {
+        .Ru => "\nНажмите Enter, чтобы закрыть.",
+        .Ar => "\nاضغط Enter للإغلاق.",
+        .Ja => "\nEnter キーを押すと閉じます。",
+        .Pt => "\nPressione Enter para fechar.",
+        .Zh => "\n按 Enter 关闭。",
+        .Es => "\nPulsa Enter para cerrar.",
+        .De => "\nDrücken Sie die Eingabetaste zum Schließen.",
+        .Tw => "\n請按 Enter 鍵關閉。",
+        .Uk => "\nНатисніть Enter, щоб закрити.",
+        .Pl => "\nNaciśnij Enter, aby zamknąć.",
+        _ => "\nPress Enter to close.",
+    }
+}
