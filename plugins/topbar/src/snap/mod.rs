@@ -51,7 +51,7 @@ pub(super) unsafe extern "system" fn snap_proc(_: windows_sys::Win32::UI::Access
         Some((edge, to)) => {
             arrow::remember_drag(w);
             unsnap::remember(w, to);
-            tiler::put(w, [to.left, to.top, to.right, to.bottom]); // the frame you see fills the half, no gaps
+            tiler::put_inside(w, [to.left, to.top, to.right, to.bottom]); // the frame you see fills the half, no gaps
             if edge == snapview::Edge::Zone { snapview::panel::fill_rest(); }
         }
         None if moved && tiler::adopt(w) => {}

@@ -1,0 +1,15 @@
+Package {
+    name: "purge"
+    version: "0.1.0"
+    entry: "purge.main"
+    toolchain: "0.0.26"
+    caps: [.Env, .Fs, .Process, .Stdio]
+    ffi: Ffi {
+        symbols: [
+            "GetWindowsDirectoryW", "GetSystemDirectoryW", "GetUserDefaultUILanguage", "SetConsoleOutputCP", "WideCharToMultiByte",
+            "SHGetKnownFolderPath", "IsUserAnAdmin", "CoTaskMemFree",
+        ]
+        windows: Link { libs: ["shell32", "ole32"] }
+    }
+    windows: Windows { icon: "app.ico", product: "Moon Shell", description: "Purge" }
+}

@@ -55,6 +55,7 @@ start the installer through `explorer.exe` (details in `docs/agents/gotchas.md`)
 | `src/cli.rs`, `src/ui.rs`, `src/update/` | command line, window (`ui/desk.rs` draws the desktop of components, `ui/layout.rs` places them), self update |
 | `common/` | `winrust-common`: `t!`/`tf!` translations, style, registry, services, processes, MFT. Look here before writing a helper |
 | `plugins/*`, `ReShell/` | the programs; the big ones have their own `AGENTS.md` (see the table above) |
+| `blood/` | programs being rewritten in Blood, not shipped yet (`blood/README.md`, `scripts/check-blood.ps1`) |
 | `vendor/rust-glass/` | glass renderer, an own Cargo project |
 | `mods/` | rust-search mods and the signed list of reviewed ones |
 | `docs/agents/` | architecture, gotchas, build and test notes for agents |

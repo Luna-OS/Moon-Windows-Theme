@@ -1,0 +1,102 @@
+/// What the program asks of Windows. Tests put their own layer in its place.
+namespace purge
+
+pub service Windows {
+    /// `C:\Windows`, as Windows says, not the environment.
+    fn folder(which: Folder) -> str
+    fn elevated() -> bool
+    /// The LANGID of the display language.
+    fn display_language() -> u16
+    fn utf8_console()
+}
+
+@derive(Copy, Eq, Show)
+pub enum Folder { Windows, System32, ProgramFiles, ProgramFilesX86, CommonFiles, ProgramData }
+
+@derive(Copy)
+@repr(C)
+priv struct Guid { a: u32, b: u16, c: u16, d: [u8; 8] }
+
+priv extern service Win32 {
+    @target(os: "windows")
+    fn windows_directory(@ptr mut buf: [u16], len: u32) -> u32 = "GetWindowsDirectoryW"
+    @target(os: "windows")
+    fn system_directory(@ptr mut buf: [u16], len: u32) -> u32 = "GetSystemDirectoryW"
+    @target(os: "windows")
+    fn ui_language() -> u16 = "GetUserDefaultUILanguage"
+    @target(os: "windows")
+    fn console_output_cp(cp: u32) -> i32 = "SetConsoleOutputCP"
+    @target(os: "windows")
+    fn known_folder(id: Guid, flags: u32, token: u64, mut path: u64) -> i32 = "SHGetKnownFolderPath"
+    @target(os: "windows")
+    fn is_admin() -> i32 = "IsUserAnAdmin"
+    @target(os: "windows")
+    fn free(p: u64) = "CoTaskMemFree"
+    /// `wide` is the address of a text Windows made, ending in a zero.
+    @target(os: "windows")
+    fn utf8_at(cp: u32, flags: u32, wide: u64, n: i32, @ptr mut out: [u8], len: i32, def: u64, used: u64) -> i32 = "WideCharToMultiByte"
+}
+
+pub layer Windows.Live: Windows needs { Win32, std.sys.Stdio } {
+    fn folder(which: Folder) -> str { live_folder(which) }
+    fn elevated() -> bool {
+        if std.os.target() is .Windows { Win32.is_admin() != 0 } else { false }
+    }
+    fn display_language() -> u16 {
+        if std.os.target() is .Windows { Win32.ui_language() } else { 0x409 }
+    }
+    fn utf8_console() {
+        if std.os.target() is .Windows {
+            if std.sys.Stdio.is_tty(1) { let _ = Win32.console_output_cp(65001) }
+        }
+    }
+}
+
+priv fn live_folder(which: Folder) -> str needs { Win32 } {
+    if std.os.target() is .Windows {
+        match which {
+            .Windows | .System32 => {
+                let buf: Vec<u16> = Vec.filled(260, 0u16)
+                let n = if which == .Windows { Win32.windows_directory(mut buf, 260) } else { Win32.system_directory(mut buf, 260) }
+                if n == 0 || n >= 260 { fallback(which) } else { std.utf16.utf16_to_utf8_lossy(buf.view_of()[0..n.to_u64()]) }
+            },
+            _ => known(folder_id(which)) ?? fallback(which),
+        }
+    } else {
+        fallback(which)
+    }
+}
+
+/// Where the folder is when Windows does not say.
+pub fn fallback(which: Folder) -> str {
+    match which {
+        .Windows => r"C:\Windows",
+        .System32 => r"C:\Windows\System32",
+        .ProgramFiles => r"C:\Program Files",
+        .ProgramFilesX86 => r"C:\Program Files (x86)",
+        .CommonFiles => r"C:\Program Files\Common Files",
+        .ProgramData => r"C:\ProgramData",
+    }
+}
+
+/// FOLDERID_*
+priv fn folder_id(which: Folder) -> Guid {
+    match which {
+        .ProgramFilesX86 => Guid { a: 0x7C5A40EF, b: 0xA0FB, c: 0x4BFC, d: [0x87, 0x4A, 0xC0, 0xF2, 0xE0, 0xB9, 0xFA, 0x8E] },
+        .CommonFiles => Guid { a: 0xF7F1ED05, b: 0x9F6D, c: 0x47A2, d: [0xAA, 0xAE, 0x29, 0xD3, 0x17, 0xC6, 0xF0, 0x66] },
+        .ProgramData => Guid { a: 0x62AB5D82, b: 0xFDC1, c: 0x4DC3, d: [0xA9, 0xDD, 0x07, 0x0D, 0x1D, 0x49, 0x5D, 0x97] },
+        _ => Guid { a: 0x905E63B6, b: 0xC1BF, c: 0x494E, d: [0xB2, 0x9C, 0x65, 0xB7, 0x32, 0xD3, 0xD2, 0x1A] },
+    }
+}
+
+priv fn known(id: Guid) -> Option<str> needs { Win32 } {
+    let wide: u64 = 0
+    let ok = Win32.known_folder(id, 0, 0, mut wide) == 0
+    if wide == 0 { return .None }
+    defer Win32.free(wide)
+    if !ok { return .None }
+    let out: Vec<u8> = Vec.filled(4096, 0u8)
+    let n = Win32.utf8_at(65001, 0, wide, -1, mut out, 4096, 0, 0)
+    // the count includes the closing zero
+    if n <= 1 { .None } else { .Some(std.text.from_utf8_lossy(out.view_of()[0..n.to_u64() - 1])) }
+}

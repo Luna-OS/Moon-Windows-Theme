@@ -142,7 +142,7 @@ pub(crate) unsafe fn fill_rest() {
         if IsWindow(w) == 0 || IsHungAppWindow(w) != 0 { continue; }
         if IsZoomed(w) != 0 { ShowWindow(w, SW_RESTORE); }
         crate::unsnap::remember(w, rect(to));
-        crate::tiler::put(w, to.into());
+        crate::tiler::put_inside(w, to.into());
     }
 }
 

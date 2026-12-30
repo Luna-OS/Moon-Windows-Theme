@@ -1,0 +1,171 @@
+/// The moonshell-purge program: removes for good the apps, tasks, OneDrive and Edge that nobody asked for. The Blood port of `plugins/purge`.
+/// Without `--apply` it only lists what it would remove.
+namespace purge
+
+const LISTING: str = r#"Get-AppxPackage -AllUsers | ForEach-Object { "appx|$($_.PackageFullName)|$($_.Name)|$($_.NonRemovable)" }; Get-AppxProvisionedPackage -Online | ForEach-Object { "prov|$($_.PackageName)|$($_.DisplayName)" }"#
+
+/// What the arguments ask for.
+@derive(Copy, Eq, Show)
+pub struct Asked { onedrive: bool, edge: bool, all: bool, lang: Lang }
+
+/// Why a removal did not go through; the text is for the user.
+@derive(Eq, Show)
+pub struct Failed { text: str }
+
+fn say(s: str) needs { std.sys.Stdio } {
+    let _ = try std.sys.Stdio.write_out("$s\n")
+}
+
+/// The language the user picked for Moon Shell, or else the one Windows is shown in.
+pub fn language() -> Lang needs { Windows, std.sys.Fs } {
+    let picked = std.sys.Fs.read_text("${Windows.folder(.ProgramData)}\\MoonShell\\lang.txt") catch {
+        std.sys.IoError { .. } | std.Malformed { .. } => return lang_of_langid(Windows.display_language()),
+    }
+    lang_of(picked)
+}
+
+fn found(l: Lang) -> Vec<Item> needs { Windows, std.sys.Env, std.sys.Process } fails { Failed } {
+    let r = powershell(LISTING)
+    if !r.ok && r.out.trim().is_empty() { fail Failed { text: text_cannot_list(l) } }
+    parse(r.out)
+}
+
+fn task_exists(t: str) -> bool needs { Windows, std.sys.Env, std.sys.Process } { run("schtasks.exe", ["/Query", "/TN", t.clone()]).ok }
+
+fn is_file(path: str) -> bool needs { std.sys.Fs } {
+    let s = std.sys.Fs.stat(path) catch { std.sys.IoError { .. } => return false }
+    s.kind == .File
+}
+
+pub fn onedrive_setup() -> Option<str> needs { Windows, std.sys.Fs } {
+    let win = Windows.folder(.Windows)
+    for p in ["$win\\SysWOW64\\OneDriveSetup.exe", "$win\\System32\\OneDriveSetup.exe"] {
+        if is_file(p) { return .Some(p.clone()) }
+    }
+    .None
+}
+
+pub fn edge_setup() -> Option<str> needs { Windows, std.sys.Fs } {
+    let base = "${Windows.folder(.ProgramFilesX86)}\\Microsoft\\Edge\\Application"
+    let names: Vec<str> = []
+    for e in std.sys.Fs.list(base) catch { std.sys.IoError { .. } => return .None } {
+        if is_file("$base\\${e.name}\\Installer\\setup.exe") { names.push(e.name.clone()) }
+    }
+    let .Some(n) = newest(names) else { return .None }
+    .Some("$base\\$n\\Installer\\setup.exe")
+}
+
+/// Lists what would go, and touches nothing.
+pub fn plan(a: Asked) needs { Windows, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let l = a.lang
+    say(text_dry_run(l))
+    try {
+        let count: u64 = 0
+        let stay: Vec<str> = []
+        for i in found(l)? {
+            if goes(i, a.all) {
+                count += 1
+                say(if i.provisioned { text_app_provisioned(l, i.name) } else { text_app_installed(l, i.name) })
+            } else {
+                stay.push(i.name.clone())
+            }
+        }
+        say(text_entries_found(l, count))
+        stay.sort()
+        stay.dedup()
+        for n in stay { say(text_stays(l, n)) }
+        if !stay.is_empty() { say(text_stays_why(l)) }
+    } catch {
+        Failed { text } => say("  $text"),
+    }
+    for t in TELEMETRY_TASKS {
+        if task_exists(t) { say(text_a_task(l, t)) }
+    }
+    if a.onedrive { say(text_onedrive_at(l, onedrive_setup() ?? text_not_present(l))) }
+    if a.edge { say(text_edge_at(l, edge_setup() ?? text_not_present(l))) }
+}
+
+/// Says how a removal went, and logs it when it worked. True: it failed.
+fn did(l: Lang, log: std.os.Fd, what: str, r: Ran) -> u64 needs { std.sys.Fs, std.sys.Stdio } {
+    say("${if r.ok { text_removed(l) } else { text_failed(l) }}  $what")
+    if !r.ok { return 1 }
+    let _ = try std.sys.Fs.write_all(log, "$what\n")
+    0
+}
+
+/// Removes it all, for good. What was removed is written to `%ProgramData%\moonshell-purge\removed.txt`.
+pub fn apply(a: Asked) needs { Windows, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { Failed } {
+    let l = a.lang
+    let dir = "${Windows.folder(.ProgramData)}\\moonshell-purge"
+    let path = "$dir\\removed.txt"
+    std.sys.Fs.make_dir_all(dir) catch { e => fail Failed { text: text_no_folder(l, dir, "${e.kind}") } }
+    let log = std.sys.Fs.open(path, .Append) catch { e => fail Failed { text: text_no_folder(l, path, "${e.kind}") } }
+    defer std.sys.Fs.close_quiet(move log)
+    let failed: u64 = 0
+    for i in found(l)? {
+        if !goes(i, a.all) { continue }
+        failed += if i.provisioned {
+            did(l, log, text_did_provisioned(l, i.name), powershell("Remove-AppxProvisionedPackage -Online -PackageName '${i.id}' -ErrorAction Stop"))
+        } else {
+            did(l, log, text_did_app(l, i.name), powershell("Remove-AppxPackage -Package '${i.id}' -AllUsers -ErrorAction Stop"))
+        }
+    }
+    for t in TELEMETRY_TASKS {
+        if task_exists(t) { failed += did(l, log, text_did_task(l, t), run("schtasks.exe", ["/Delete", "/TN", t.clone(), "/F"])) }
+    }
+    if a.onedrive {
+        let _ = run("taskkill", ["/f", "/im", "OneDrive.exe"])
+        match onedrive_setup() {
+            .Some(p) => failed += did(l, log, "OneDrive", run(p, ["/uninstall"])),
+            .None => say(text_skip_onedrive(l)),
+        }
+    }
+    if a.edge {
+        match edge_setup() {
+            .Some(p) => {
+                // Windows only lets Edge go outside the EU when this value exists
+                let _ = run("reg", ["add", r"HKLM\SOFTWARE\Microsoft\EdgeUpdateDev", "/v", "AllowUninstall", "/t", "REG_SZ", "/d", "", "/f"])
+                failed += did(l, log, text_did_edge(l), run(p, ["--uninstall", "--system-level", "--verbose-logging", "--force-uninstall"]))
+            },
+            .None => say(text_skip_edge(l)),
+        }
+    }
+    say(text_no_undo(l, path))
+    if failed > 0 { fail Failed { text: text_items_failed(l, failed) } }
+}
+
+/// One line the user typed, without its end; "" when there is none.
+fn typed() -> str needs { std.sys.Stdio } {
+    let b = std.bytes.Bytes.new()
+    while std.bytes.find_byte(b.view_of(), 0, b.len(), 10u8) == b.len() {
+        let n = std.sys.Stdio.read_in(mut b) catch { std.sys.IoError { .. } => 0u64 }
+        if n == 0 { break }
+    }
+    std.text.from_utf8_lossy(b.view_of()).trim()
+}
+
+/// Lists, and removes only after the user typed YES.
+pub fn ask(a: Asked) needs { Windows, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { Failed } {
+    plan(a)
+    let _ = try std.sys.Stdio.write_out(text_ask(a.lang))
+    let r: Result<(), Failed> = if typed() == "YES" { try apply(a) } else { say(text_nothing_removed(a.lang)); .Ok(()) }
+    say(text_press_enter(a.lang))
+    let _ = typed()
+    r?
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    provide { Win32, Windows.Live } { start() }
+}
+
+fn start() -> u8 needs { Windows, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    Windows.utf8_console()
+    let args = std.os.args()
+    let a = Asked { onedrive: args.contains("--onedrive"), edge: args.contains("--edge"), all: args.contains("--all"), lang: language() }
+    try {
+        if args.contains("--ask") { ask(a)? } else if args.contains("--apply") { apply(a)? } else { plan(a) }
+        0
+    } catch {
+        Failed { text } => { std.sys.Stdio.eprintln(text); 1 },
+    }
+}

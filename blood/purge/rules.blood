@@ -1,0 +1,202 @@
+/// What goes and what stays: nothing here touches Windows.
+namespace purge
+
+/// Apps to remove: exact package names (case-insensitive), or publisher prefixes ending with '.' ("Disney.").
+/// A publisher or brand word alone is not enough: "Facebook.Muse" and "Contoso.NetflixRemote" are unrelated apps.
+pub const JUNK: [str; 54] = [
+    "Clipchamp.Clipchamp",
+    "Microsoft.BingNews",
+    "Microsoft.BingWeather",
+    "Microsoft.BingSearch",
+    "Microsoft.Copilot",
+    "Microsoft.Windows.Ai.Copilot.Provider",
+    "Microsoft.549981C3F5F10",
+    "Microsoft.GamingApp",
+    "Microsoft.XboxGameOverlay",
+    "Microsoft.XboxGamingOverlay",
+    "Microsoft.XboxSpeechToTextOverlay",
+    "Microsoft.Xbox.TCUI",
+    "Microsoft.GetHelp",
+    "Microsoft.Getstarted",
+    "Microsoft.MicrosoftOfficeHub",
+    "Microsoft.Office.OneNote",
+    "Microsoft.MicrosoftSolitaireCollection",
+    "Microsoft.People",
+    "Microsoft.PowerAutomateDesktop",
+    "Microsoft.Todos",
+    "Microsoft.WindowsAlarms",
+    "microsoft.windowscommunicationsapps",
+    "Microsoft.WindowsFeedbackHub",
+    "Microsoft.WindowsMaps",
+    "Microsoft.WindowsSoundRecorder",
+    "Microsoft.YourPhone",
+    "Microsoft.ZuneMusic",
+    "Microsoft.ZuneVideo",
+    "MicrosoftCorporationII.MicrosoftFamily",
+    "MicrosoftCorporationII.QuickAssist",
+    "MicrosoftTeams",
+    "MSTeams",
+    "Microsoft.OutlookForWindows",
+    "Microsoft.Windows.DevHome",
+    "MicrosoftWindows.Client.WebExperience",
+    "Microsoft.SkypeApp",
+    "Microsoft.MixedReality.Portal",
+    "Microsoft.Microsoft3DViewer",
+    "Microsoft.Print3D",
+    "Microsoft.Wallet",
+    "SpotifyAB.SpotifyMusic",
+    "Disney.",
+    "AmazonVideo.",
+    "king.com.",
+    "4DF9E0F8.Netflix",
+    "BytedancePte.Ltd.TikTok",
+    "5319275A.Facebook",
+    "Facebook.Facebook",
+    "Facebook.Instagram",
+    "Facebook.InstagramBeta",
+    "7EE7776C.LinkedInforWindows",
+    "9E2F88E3.TWITTER",
+    "D5EA27B7.Duolingo-LearnLanguagesforFree",
+    "Duolingo-LearnLanguagesforFree",
+]
+
+/// JUNK that many people use every day: it stays unless `--all` asks for it.
+pub const IN_USE: [str; 13] = [
+    "Microsoft.OutlookForWindows",
+    "microsoft.windowscommunicationsapps",
+    "MicrosoftTeams",
+    "MSTeams",
+    "Microsoft.Todos",
+    "Microsoft.Office.OneNote",
+    "Microsoft.YourPhone",
+    "MicrosoftCorporationII.QuickAssist",
+    "Microsoft.PowerAutomateDesktop",
+    "Microsoft.WindowsAlarms",
+    "Microsoft.WindowsSoundRecorder",
+    "Microsoft.ZuneMusic",
+    "Microsoft.GamingApp",
+]
+
+/// Never removed, whatever JUNK says: removing these breaks Settings, Start, the Store, sign-in or other apps.
+pub const PROTECTED: [str; 24] = [
+    "Microsoft.WindowsStore",
+    "Microsoft.StorePurchaseApp",
+    "Microsoft.DesktopAppInstaller",
+    "windows.immersivecontrolpanel",
+    "Microsoft.Windows.ShellExperienceHost",
+    "Microsoft.Windows.StartMenuExperienceHost",
+    "MicrosoftWindows.Client.",
+    "Microsoft.Windows.",
+    "Microsoft.NET",
+    "Microsoft.VCLibs",
+    "Microsoft.UI.Xaml",
+    "Microsoft.WindowsAppRuntime",
+    "Microsoft.SecHealthUI",
+    "Microsoft.AAD.BrokerPlugin",
+    "Microsoft.AccountsControl",
+    "Microsoft.LockApp",
+    "Microsoft.XboxIdentityProvider",
+    "Microsoft.GamingServices",
+    "Microsoft.WindowsTerminal",
+    "Microsoft.WindowsCalculator",
+    "Microsoft.Paint",
+    "Microsoft.ScreenSketch",
+    "Microsoft.Windows.Photos",
+    "Microsoft.WindowsNotepad",
+]
+
+/// JUNK by their full name, although "Microsoft.Windows." is protected as a whole.
+pub const EXCEPTIONS: [str; 3] = [
+    "Microsoft.Windows.Ai.Copilot.Provider",
+    "Microsoft.Windows.DevHome",
+    "MicrosoftWindows.Client.WebExperience",
+]
+
+/// Scheduled tasks that send telemetry.
+pub const TELEMETRY_TASKS: [str; 9] = [
+    r"\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser",
+    r"\Microsoft\Windows\Application Experience\ProgramDataUpdater",
+    r"\Microsoft\Windows\Application Experience\StartupAppTask",
+    r"\Microsoft\Windows\Customer Experience Improvement Program\Consolidator",
+    r"\Microsoft\Windows\Customer Experience Improvement Program\UsbCeip",
+    r"\Microsoft\Windows\Customer Experience Improvement Program\KernelCeipTask",
+    r"\Microsoft\Windows\Feedback\Siuf\DmClient",
+    r"\Microsoft\Windows\Feedback\Siuf\DmClientOnScenarioDownload",
+    r"\Microsoft\Windows\Windows Error Reporting\QueueReporting",
+]
+
+/// An installed app, or one Windows would install for every new user; `id` is what the removal command wants.
+@derive(Eq, Show)
+pub struct Item { provisioned: bool, id: str, name: str }
+
+pub fn starts(name: str, list: [str]) -> bool {
+    let n = std.text.lower(name)
+    for p in list {
+        if n.starts_with(std.text.lower(p)) { return true }
+    }
+    false
+}
+
+pub fn is_junk(name: str) -> bool {
+    if starts(name, PROTECTED) && !starts(name, EXCEPTIONS) { return false }
+    let n = std.text.lower(name)
+    for p in JUNK {
+        let p = std.text.lower(p)
+        if n == p || (p.ends_with(".") && n.starts_with(p)) { return true }
+    }
+    false
+}
+
+/// `appx|FullName|Name|NonRemovable` and `prov|PackageName|DisplayName` lines of the listing script.
+pub fn parse(listing: str) -> Vec<Item> {
+    let out: Vec<Item> = []
+    for line in listing.lines() {
+        // a name with a quote would break out of the removal command: such a package is left alone
+        if line.contains("'") { continue }
+        let f = line.trim().split("|")
+        let appx = f.len() == 4 && f[0] == "appx" && f[3] != "True"
+        let prov = f.len() == 3 && f[0] == "prov"
+        if (appx || prov) && is_junk(f[2]) { out.push(Item { provisioned: prov, id: f[1].clone(), name: f[2].clone() }) }
+    }
+    out
+}
+
+/// Whether the app goes: without `all`, the IN_USE apps stay.
+pub fn goes(i: Item, all: bool) -> bool { all || !starts(i.name, IN_USE) }
+
+/// The numbers of "v1.2.3" or "1.2.3"; `.None` for anything else.
+pub fn version(s: str) -> Option<Vec<u64>> {
+    let rest = if s.starts_with("v") || s.starts_with("V") { s[1..s.len()].clone() } else { s.clone() }
+    let out: Vec<u64> = []
+    for part in rest.split(".") {
+        if part.is_empty() { return .None }
+        for c in part.chars() {
+            let u: u32 = c
+            if u < 48 || u > 57 { return .None }
+        }
+        out.push(std.num.parse_u64(part) catch { std.Malformed { .. } | std.Overflow { .. } => return .None })
+    }
+    .Some(out)
+}
+
+/// `a` is an earlier version than `b`: by number, since as text "9" comes after "10".
+pub fn older(a: Vec<u64>, b: Vec<u64>) -> bool {
+    for i in 0..std.num.min(a.len(), b.len()) {
+        if a[i] != b[i] { return a[i] < b[i] }
+    }
+    a.len() < b.len()
+}
+
+/// The folder named by the highest version. One that is no version counts as the lowest.
+pub fn newest(names: Vec<str>) -> Option<str> {
+    let best: Option<str> = .None
+    let top: Vec<u64> = []
+    for n in names {
+        let v = version(n) ?? []
+        if best.is_none() || !older(v, top) {
+            best = .Some(n.clone())
+            top = v
+        }
+    }
+    best
+}
