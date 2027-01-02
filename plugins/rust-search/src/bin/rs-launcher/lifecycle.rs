@@ -73,7 +73,7 @@ pub(crate) unsafe fn drop_gone(h: HWND) {
     let gone = std::mem::take(&mut *GONE.lock().unwrap());
     let changed = st(|s| {
         // not under an open menu or a name box: they belong to a row
-        if !s.recent || s.menu.is_some() || s.rename.is_some() || s.purge.is_some() { return false; }
+        if !s.recent || s.menu.is_some() || s.rename.is_some() { return false; }
         s.sel = recent::drop_gone(&mut s.results, s.sel, &gone);
         s.top = s.top.min(s.results.len().saturating_sub(MAX_ROWS)).min(s.sel);
         s.recent = !s.results.is_empty();
@@ -113,11 +113,6 @@ pub(crate) unsafe fn show(h: HWND, run: bool) {
         s.recent = !run && !s.results.is_empty();
         (s.rename, s.menu) = (None, None);
         s.set_stale(!run && !s.text.is_empty());
-        match s.purge {
-            Some(Purge::Scanning(_) | Purge::Confirm { .. }) => { s.purge = None; next_purge_seq(); }
-            Some(Purge::Working(_)) => s.purge = None, // it goes on and shows its result; searching works meanwhile
-            _ => {}
-        }
         (s.top, s.sel, s.sel_f, s.caret) = (0, 0, 0.0, true);
         s.th = target_height(s);
         if winrust_common::motion::enabled() {
@@ -141,13 +136,11 @@ pub(crate) unsafe fn show(h: HWND, run: bool) {
 }
 pub(crate) unsafe fn hide(h: HWND) {
     finish_ime(h);
-    KillTimer(h, T_MOON);
     KillTimer(h, T_DEACTIVATE); // the card closes on its own now: a pending re-check must not hide it again
     QUERY_SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst); // stops a content search nobody waits for
     content::release(); // the cache is hundreds of MB: not kept while the card is hidden
     st(|s| {
         if s.ta > 0.0 { s.remember(); }
-        if matches!(s.purge, Some(Purge::Scanning(_))) { next_purge_seq(); } // nobody waits for it: stop reading the registry
         s.ta = 0.0;
         s.edit.drag = false;
     });

@@ -187,7 +187,7 @@ pub(crate) fn path_text(row: &str) -> Option<String> {
 /// False when the key is another one or the card shows no results to copy from: the key keeps its usual meaning.
 pub(crate) unsafe fn copy_path_key(vk: u32) -> bool {
     use winrust_common::shortcuts::{Action, current_mods, get};
-    if !get(Action::SearchCopyPath).matches(current_mods(), vk) || st(|s| s.run || s.rename.is_some() || s.menu.is_some() || s.purge.is_some()) {
+    if !get(Action::SearchCopyPath).matches(current_mods(), vk) || st(|s| s.run || s.rename.is_some() || s.menu.is_some()) {
         return false;
     }
     if let Some(text) = st(|s| s.results.get(s.sel).cloned()).and_then(|r| path_text(&r)) { set_clip(&text); }
@@ -273,14 +273,14 @@ pub(crate) fn note(text: &str, flags: u32) {
     unsafe { MessageBoxW(null_mut(), wide(text).as_ptr(), wide(launcher_title()).as_ptr(), flags | MB_TOPMOST | MB_SETFOREGROUND) };
 }
 
-/// Recycle Bin: reversible, no question asked. "Delete forever" opens the purge panel instead.
+/// Recycle Bin: reversible, no question asked. "Delete forever" opens its own window instead.
 pub(crate) unsafe fn remove(h: HWND, p: &str, purge: bool) {
     if protected(p) {
         ask_box(h, winrust_common::t!("Это защищённое системное расположение.", "This is a protected system location.", ar: "هذا موقع نظام محمي.", ja: "これは保護されたシステムの場所です。", pt: "Este é um local protegido do sistema.", zh: "这是受保护的系统位置。", es: "Esta es una ubicación protegida del sistema.", de: "Dies ist ein geschützter Systemspeicherort.", fr: "Cet emplacement système est protégé.", tr: "Burası korumalı bir sistem konumu.", tw: "這是受保護的系統位置。", uk: "Це захищене системне розташування.", pl: "To chroniona lokalizacja systemowa."), MB_OK | MB_ICONWARNING);
         return;
     }
     if purge {
-        return begin_purge(h, p);
+        return purge_win::begin(h, p);
     }
     hide(h);
     recent::forget(p);

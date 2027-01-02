@@ -31,7 +31,6 @@ pub(crate) unsafe fn paint(h: HWND) {
         menu_items: s.menu.as_ref().map(|m| m.items.clone()).unwrap_or_default(),
         menu_pinned: !s.run && s.menu.as_ref().is_some_and(|m| start_pinned(&m.path)),
         menu_search_pinned: !s.run && s.menu.as_ref().is_some_and(|m| winrust_common::search::is_pinned(&s.pins, &m.path)),
-        purge: purge_view(s),
         run: s.run,
         recent: s.recent,
     });
@@ -114,7 +113,7 @@ pub(crate) unsafe fn draw(dc: HDC, w: i32, hgt: i32, v: &View) {
         let rc = chip(&v.history, i, s);
         round_rect(g, rc.left as f32, rc.top as f32, (rc.right - rc.left) as f32, (rc.bottom - rc.top) as f32, 12. * s, c_sel());
     }
-    if nrows > 0 && v.purge.is_none() {
+    if nrows > 0 {
         let y = rows_top as f32 + v.sel_f * row_h;
         round_rect(g, p(PAD) as f32, y + 2.0 * s, (w - 2 * p(PAD)) as f32, row_h - 4.0 * s, 10.0 * s, c_sel());
         round_rect(g, p(PAD + 4) as f32, y + row_h / 2.0 - 10.0 * s, 3.0 * s, 20.0 * s, 1.5 * s, c_accent());
@@ -189,11 +188,8 @@ pub(crate) unsafe fn draw(dc: HDC, w: i32, hgt: i32, v: &View) {
         fill(dc, p(58), mid - p(13), p(58) + p(2), mid + p(13), c_accent());
     }
 
-    if !v.text.is_empty() || v.purge.is_some() || nrows > 0 {
+    if !v.text.is_empty() || nrows > 0 {
         fill(dc, p(PAD + 6), top+p(INPUT_H) - 1, w - p(PAD + 6), top+p(INPUT_H), c_border()); // separator
-    }
-    if let Some(pv) = &v.purge {
-        return draw_purge(dc, w, v, pv);
     }
     if nrows == 0 {
         if !v.text.is_empty() {

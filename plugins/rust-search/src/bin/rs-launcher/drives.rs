@@ -17,7 +17,7 @@ struct Update {
 static UPDATE: std::sync::Mutex<Option<Update>> = std::sync::Mutex::new(None);
 
 pub(super) fn visible(s: &St) -> bool {
-    !s.checking_drives && !s.missing.is_empty() && !s.text.is_empty() && !s.run && s.rename.is_none() && s.menu.is_none() && s.purge.is_none()
+    !s.checking_drives && !s.missing.is_empty() && !s.text.is_empty() && !s.run && s.rename.is_none() && s.menu.is_none()
 }
 
 /// On short work areas scroll the results, keeping the action inside the card even at high DPI.

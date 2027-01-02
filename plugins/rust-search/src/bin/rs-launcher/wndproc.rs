@@ -58,7 +58,6 @@ pub(crate) unsafe extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LP
                     refresh(h);
                 }
                 T_ANIM => step(h),
-                T_MOON => { InvalidateRect(h, null(), 0); }
                 mods_rt::T_MODS => mods_rt::tick(),
                 T_CARET => {
                     st(|s| s.caret = !s.caret);
@@ -98,43 +97,12 @@ pub(crate) unsafe extern "system" fn wndproc(h: HWND, m: u32, wp: WPARAM, lp: LP
             mod_got(h, got);
             0
         }
-        WM_PURGE => {
-            let msg = *Box::from_raw(lp as *mut PurgeMsg);
-            if let Some(p) = take_if_current(msg) {
-                set_purge(h, Some(p));
-            }
-            0
-        }
         WM_KEYDOWN | WM_SYSKEYDOWN if copy_path_key(wp as u32) => 0,
         drives::WM_DRIVES => { drives::receive(h); 0 }
         WM_KEYDOWN | WM_SYSKEYDOWN if lp & (1 << 30) == 0 && drives::key(h, wp as u32) => 0,
         WM_KEYDOWN => {
             // A held Enter must not open another prompt or retry a cancelled launch.
             if wp == VK_RETURN as usize && lp & (1 << 30) != 0 && st(|s| s.run) { return 0; }
-            if st(|s| s.purge.is_some()) {
-                let idle = st(|s| matches!(s.purge, Some(Purge::Scanning(_) | Purge::Confirm { .. } | Purge::Done { .. })));
-                match wp as u16 {
-                    VK_ESCAPE if idle => close_purge(h),
-                    VK_ESCAPE => hide(h), // the work goes on; its result is shown on the next open
-                    // the Enter that chose "Delete forever" must not call its own search off
-                    VK_RETURN if st(|s| matches!(s.purge, Some(Purge::Scanning(_)))) => {}
-                    VK_RETURN => purge_press(h, st(|s| match &s.purge {
-                        Some(Purge::Confirm { hot, .. } | Purge::Done { hot, .. }) => *hot,
-                        _ => 0,
-                    })),
-                    VK_LEFT | VK_RIGHT | VK_TAB => {
-                        let n = st(|s| purge_buttons(s).len());
-                        st(|s| {
-                            if let Some(Purge::Confirm { hot, .. } | Purge::Done { hot, .. }) = s.purge.as_mut() {
-                                *hot = if n > 1 { 1 - *hot } else { 0 };
-                            }
-                        });
-                        InvalidateRect(h, null(), 0);
-                    }
-                    _ => {}
-                }
-                return 0;
-            }
             if st(|s| s.menu.is_some()) {
                 match wp as u16 {
                     VK_ESCAPE => close_menu(h),
