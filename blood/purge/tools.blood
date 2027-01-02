@@ -45,14 +45,44 @@ pub fn trusted_env() -> Vec<str> needs { Windows, std.sys.Env } fails { std.Malf
 @derive(Eq, Show)
 pub struct Ran { ok: bool, out: str }
 
+/// A tool to start, and its arguments.
+@derive(Eq, Show)
+pub struct Job { name: str, args: Vec<str> }
+
 pub fn run(name: str, args: [str]) -> Ran needs { Windows, std.sys.Env, std.sys.Process } {
+    let env = trusted_env() catch { std.Malformed { .. } => return Ran { ok: false, out: "" } }
+    start_tool(command(name, args, env))
+}
+
+/// Runs them all at the same time; the answers come in the order of `jobs`. Only for tools that change nothing.
+pub fn run_all(jobs: [Job]) -> Vec<Ran> needs { Windows, std.sys.Env, std.sys.Process, std.tasks.Tasks } {
+    let cmds: Vec<std.sys.Command> = []
+    let env = trusted_env() catch {
+        std.Malformed { .. } => {
+            let none: Vec<Ran> = []
+            for _ in jobs { none.push(Ran { ok: false, out: "" }) }
+            return none
+        },
+    }
+    for j in jobs { cmds.push(command(j.name, j.args, env)) }
+    std.tasks.par_map_dynamic(cmds, 1, start_tool)
+}
+
+priv fn command(name: str, args: [str], env: Vec<str>) -> std.sys.Command needs { Windows } {
     let cmd = std.sys.command(tool(name))
     for a in args { cmd.args.push(a.clone()) }
-    cmd.env = .Some(trusted_env() catch { std.Malformed { .. } => return Ran { ok: false, out: "" } })
+    cmd.env = .Some(env.clone())
+    cmd
+}
+
+priv fn start_tool(cmd: std.sys.Command) -> Ran needs { std.sys.Process } {
     let o = std.sys.Process.run_status(cmd) catch { std.sys.IoError { .. } => return Ran { ok: false, out: "" } }
     Ran { ok: o.status == std.sys.Exit.Code { code: 0 }, out: o.stdout }
 }
 
+pub fn powershell_job(script: str) -> Job { Job { name: "powershell", args: ["-NoProfile", "-NonInteractive", "-Command", script.clone()] } }
+
 pub fn powershell(script: str) -> Ran needs { Windows, std.sys.Env, std.sys.Process } {
-    run("powershell", ["-NoProfile", "-NonInteractive", "-Command", script.clone()])
+    let j = powershell_job(script)
+    run(j.name, j.args)
 }

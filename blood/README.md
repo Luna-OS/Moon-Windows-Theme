@@ -10,7 +10,7 @@ into `MoonShell.exe`**. A port replaces its Rust program only when CI shows that
 
 ## Work on it
 
-1. Install Blood 0.0.26 (the version in `package.blood`). On Windows it also needs LLVM (Clang 16 or later) and the MSVC build tools.
+1. Install Blood 0.0.30 (the version in `package.blood`). On Windows it also needs LLVM (Clang 16 or later) and the MSVC build tools.
 2. In the program's folder: `blood test`, `blood check`, `blood lint`. Tests use a made-up Windows and run on any system.
 3. On Windows: `powershell -ExecutionPolicy Bypass -File scripts\check-blood.ps1` builds the program and compares it with the Rust one.
 

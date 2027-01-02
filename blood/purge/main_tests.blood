@@ -48,7 +48,7 @@ priv layer FakeTools(code: u8): std.sys.Process needs { Started } {
 fn asked() -> Asked { Asked { onedrive: true, edge: true, all: false, lang: .En } }
 
 test "a dry run lists and removes nothing" {
-    provide { FakeWindows(true), Notes, FakeTools(0), std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture } {
+    provide { FakeWindows(true), Notes, FakeTools(0), std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, std.tasks.Tasks.Deterministic } {
         plan(asked())
         let out = std.sys.Stdio.Capture.stdout_text()?
         assert out.contains("Microsoft.BingNews")
@@ -61,7 +61,7 @@ test "a dry run lists and removes nothing" {
 }
 
 test "only a typed YES removes" {
-    provide { FakeWindows(true), Notes, FakeTools(0), std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture } {
+    provide { FakeWindows(true), Notes, FakeTools(0), std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, std.tasks.Tasks.Deterministic } {
         std.sys.Stdio.Capture.feed_text("yes\n\n")
         ask(asked())?
         assert std.sys.Stdio.Capture.stdout_text()?.contains("Nothing removed.")
@@ -70,7 +70,7 @@ test "only a typed YES removes" {
 }
 
 test "an apply removes the junk, keeps the rest and logs it" {
-    provide { FakeWindows(true), Notes, FakeTools(0), std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture } {
+    provide { FakeWindows(true), Notes, FakeTools(0), std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, std.tasks.Tasks.Deterministic } {
         apply(asked())?
         let ran = std.text.join(Started.all(), "\n")
         assert ran.contains("Remove-AppxPackage -Package 'News_1' -AllUsers -ErrorAction Stop")
@@ -83,10 +83,23 @@ test "an apply removes the junk, keeps the rest and logs it" {
 }
 
 test "what Windows refuses is counted and not logged" {
-    provide { FakeWindows(true), Notes, FakeTools(5), std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture } {
+    provide { FakeWindows(true), Notes, FakeTools(5), std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, std.tasks.Tasks.Deterministic } {
         let r = try apply(asked())
         assert r == .Err(Failed { text: "2 item(s) failed (run as administrator)" })
         assert std.sys.Fs.read_text("/data\\moonshell-purge\\removed.txt")? == ""
+    }
+}
+
+test "tools run together answer in the order they were asked" {
+    provide { FakeWindows(true), Notes, FakeTools(0), std.sys.Env.Test, std.tasks.PoolTasks } {
+        let jobs: Vec<Job> = []
+        for t in ["A", "Consolidator", "B", "C"] { jobs.push(Job { name: "schtasks.exe", args: ["/Query", "/TN", t.clone()] }) }
+        jobs.push(powershell_job("Get-AppxPackage"))
+        let ran = run_all(jobs)
+        assert ran.len() == 5
+        assert !ran[0].ok && ran[1].ok && !ran[2].ok && !ran[3].ok
+        assert ran[4].out.contains("News_1")
+        assert Started.all().len() == 5
     }
 }
 

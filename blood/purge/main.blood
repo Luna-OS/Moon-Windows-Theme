@@ -24,13 +24,25 @@ pub fn language() -> Lang needs { Windows, std.sys.Fs } {
     lang_of(picked)
 }
 
-fn found(l: Lang) -> Vec<Item> needs { Windows, std.sys.Env, std.sys.Process } fails { Failed } {
-    let r = powershell(LISTING)
+/// What is on this PC now.
+struct Survey { listing: Ran, tasks: Vec<str> }
+
+/// Asks for the apps and for every telemetry task at the same time: one after the other, the tasks alone take a quarter of a second.
+fn survey() -> Survey needs { Windows, std.sys.Env, std.sys.Process, std.tasks.Tasks } {
+    let jobs: Vec<Job> = [powershell_job(LISTING)]
+    for t in TELEMETRY_TASKS { jobs.push(Job { name: "schtasks.exe", args: ["/Query", "/TN", t.clone()] }) }
+    let ran = run_all(jobs)
+    let tasks: Vec<str> = []
+    for i in 0..TELEMETRY_TASKS.len() {
+        if ran[i + 1].ok { tasks.push(TELEMETRY_TASKS[i].clone()) }
+    }
+    Survey { listing: ran[0].clone(), tasks: tasks }
+}
+
+fn found(l: Lang, r: Ran) -> Vec<Item> fails { Failed } {
     if !r.ok && r.out.trim().is_empty() { fail Failed { text: text_cannot_list(l) } }
     parse(r.out)
 }
-
-fn task_exists(t: str) -> bool needs { Windows, std.sys.Env, std.sys.Process } { run("schtasks.exe", ["/Query", "/TN", t.clone()]).ok }
 
 fn is_file(path: str) -> bool needs { std.sys.Fs } {
     let s = std.sys.Fs.stat(path) catch { std.sys.IoError { .. } => return false }
@@ -56,13 +68,14 @@ pub fn edge_setup() -> Option<str> needs { Windows, std.sys.Fs } {
 }
 
 /// Lists what would go, and touches nothing.
-pub fn plan(a: Asked) needs { Windows, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+pub fn plan(a: Asked) needs { Windows, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.tasks.Tasks } {
     let l = a.lang
     say(text_dry_run(l))
+    let here = survey()
     try {
         let count: u64 = 0
         let stay: Vec<str> = []
-        for i in found(l)? {
+        for i in found(l, here.listing)? {
             if goes(i, a.all) {
                 count += 1
                 say(if i.provisioned { text_app_provisioned(l, i.name) } else { text_app_installed(l, i.name) })
@@ -78,9 +91,7 @@ pub fn plan(a: Asked) needs { Windows, std.sys.Env, std.sys.Fs, std.sys.Process,
     } catch {
         Failed { text } => say("  $text"),
     }
-    for t in TELEMETRY_TASKS {
-        if task_exists(t) { say(text_a_task(l, t)) }
-    }
+    for t in here.tasks { say(text_a_task(l, t)) }
     if a.onedrive { say(text_onedrive_at(l, onedrive_setup() ?? text_not_present(l))) }
     if a.edge { say(text_edge_at(l, edge_setup() ?? text_not_present(l))) }
 }
@@ -94,15 +105,16 @@ fn did(l: Lang, log: std.os.Fd, what: str, r: Ran) -> u64 needs { std.sys.Fs, st
 }
 
 /// Removes it all, for good. What was removed is written to `%ProgramData%\moonshell-purge\removed.txt`.
-pub fn apply(a: Asked) needs { Windows, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { Failed } {
+pub fn apply(a: Asked) needs { Windows, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.tasks.Tasks } fails { Failed } {
     let l = a.lang
     let dir = "${Windows.folder(.ProgramData)}\\moonshell-purge"
     let path = "$dir\\removed.txt"
     std.sys.Fs.make_dir_all(dir) catch { e => fail Failed { text: text_no_folder(l, dir, "${e.kind}") } }
     let log = std.sys.Fs.open(path, .Append) catch { e => fail Failed { text: text_no_folder(l, path, "${e.kind}") } }
     defer std.sys.Fs.close_quiet(move log)
+    let here = survey()
     let failed: u64 = 0
-    for i in found(l)? {
+    for i in found(l, here.listing)? {
         if !goes(i, a.all) { continue }
         failed += if i.provisioned {
             did(l, log, text_did_provisioned(l, i.name), powershell("Remove-AppxProvisionedPackage -Online -PackageName '${i.id}' -ErrorAction Stop"))
@@ -110,9 +122,7 @@ pub fn apply(a: Asked) needs { Windows, std.sys.Env, std.sys.Fs, std.sys.Process
             did(l, log, text_did_app(l, i.name), powershell("Remove-AppxPackage -Package '${i.id}' -AllUsers -ErrorAction Stop"))
         }
     }
-    for t in TELEMETRY_TASKS {
-        if task_exists(t) { failed += did(l, log, text_did_task(l, t), run("schtasks.exe", ["/Delete", "/TN", t.clone(), "/F"])) }
-    }
+    for t in here.tasks { failed += did(l, log, text_did_task(l, t), run("schtasks.exe", ["/Delete", "/TN", t.clone(), "/F"])) }
     if a.onedrive {
         let _ = run("taskkill", ["/f", "/im", "OneDrive.exe"])
         match onedrive_setup() {
@@ -145,7 +155,7 @@ fn typed() -> str needs { std.sys.Stdio } {
 }
 
 /// Lists, and removes only after the user typed YES.
-pub fn ask(a: Asked) needs { Windows, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { Failed } {
+pub fn ask(a: Asked) needs { Windows, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.tasks.Tasks } fails { Failed } {
     plan(a)
     let _ = try std.sys.Stdio.write_out(text_ask(a.lang))
     let r: Result<(), Failed> = if typed() == "YES" { try apply(a) } else { say(text_nothing_removed(a.lang)); .Ok(()) }
@@ -155,10 +165,10 @@ pub fn ask(a: Asked) needs { Windows, std.sys.Env, std.sys.Fs, std.sys.Process, 
 }
 
 pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
-    provide { Win32, Windows.Live } { start() }
+    provide { Win32, Windows.Live, std.tasks.PoolTasks } { start() }
 }
 
-fn start() -> u8 needs { Windows, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+fn start() -> u8 needs { Windows, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.tasks.Tasks } {
     Windows.utf8_console()
     let args = std.os.args()
     let a = Asked { onedrive: args.contains("--onedrive"), edge: args.contains("--edge"), all: args.contains("--all"), lang: language() }
