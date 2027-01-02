@@ -85,6 +85,7 @@ mod menu_anim;
 mod mods;
 mod moon;
 mod purge;
+mod purge_win;
 mod render;
 mod render_purge;
 mod state;
@@ -238,16 +239,6 @@ mod tests {
         assert_eq!(size_text(512), "512 B");
         assert_eq!(size_text(1536), "1.5 KB");
         assert_eq!(size_text(5 * 1_048_576), "5.0 MB");
-    }
-
-    #[test]
-    fn purge_working_hint_follows_search_shortcuts() {
-        use winrust_common::shortcuts::{Action, MOD_CONTROL, NONE, Shortcut};
-        assert!(purge_working_hint(Action::SearchOpen.default(), Action::SearchWinS.default()).contains("Alt+Space"));
-        assert!(purge_working_hint(Shortcut::new(MOD_CONTROL, 0x20), Action::SearchWinS.default()).contains("Ctrl+Space"));
-        assert!(purge_working_hint(NONE, Action::SearchWinS.default()).contains("Win+S"));
-        let off = purge_working_hint(NONE, NONE);
-        assert!(!off.contains("Alt+Space") && !off.contains("Win+S") && !off.contains("none"), "{off}");
     }
 
     #[test]

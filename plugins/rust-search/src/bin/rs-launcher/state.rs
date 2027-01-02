@@ -50,7 +50,6 @@ pub(crate) const T_DEBOUNCE: usize = 1;
 pub(crate) const T_ANIM: usize = 2;
 pub(crate) const T_CARET: usize = 3;
 pub(crate) const T_SHORTCUTS: usize = 5;
-pub(crate) const T_MOON: usize = 7; // redraws the moon while the purge panel is at work
 pub(crate) const T_DEACTIVATE: usize = 6; // re-check after the card loses the activation: a transient loss must not close it (#1829)
 
 pub(crate) const F_INPUT: usize = 0;
@@ -94,7 +93,6 @@ pub(crate) struct St {
     pub(crate) saved: Vec<u16>,        // the search text to restore when the rename ends
     pub(crate) busy: bool,             // a dialog is up: losing focus must not close the card
     pub(crate) menu: Option<MenuSt>,
-    pub(crate) purge: Option<Purge>,
     pub(crate) run: bool,              // Run mode (Win+R through the topbar): rows are commands, Enter starts the selected one
     pub(crate) run_src: Vec<run::Src>, // where each row of `results` comes from, in Run mode
     pub(crate) programs: Vec<String>,  // what Run can start by name (PATH, App Paths): read when Run mode opens
@@ -211,9 +209,7 @@ pub(crate) fn target_height(s: &St) -> f32 {
     let p = |v: i32| v as f32 * s.scale;
     let rows = s.results.len().clamp(1, drives::rows(s)) as i32;
     let base = p(history_h(s)) + if s.text.is_empty() && s.results.is_empty() { p(INPUT_H) } else { p(INPUT_H + PAD + rows * ROW_H + if s.results.is_empty() { PAD } else { FOOT_H }) };
-    if s.purge.is_some() {
-        p(history_h(s)+INPUT_H + PAD + PANEL_H)
-    } else if let Some(m) = &s.menu {
+    if let Some(m) = &s.menu {
         base.max(p(history_h(s)+INPUT_H + PAD + MENU_PAD * 2 + m.len as i32 * MENU_ITEM_H + 6))
     } else {
         base + if drives::visible(s) { p(FOOT_H + PAD) } else { 0.0 }

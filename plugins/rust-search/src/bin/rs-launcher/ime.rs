@@ -104,8 +104,8 @@ pub(crate) unsafe fn compose(h: HWND, flags: u32) -> bool {
 
 /// One step of the composition; all empty = it is over, and what was not confirmed goes.
 pub(crate) unsafe fn compose_step(h: HWND, result: &[u16], unfinished: &[u16], caret: usize) {
-    if st(|s| s.menu.is_some() || s.purge.is_some()) {
-        return; // the field takes no typing under them
+    if st(|s| s.menu.is_some()) {
+        return; // the field takes no typing under it
     }
     if st(|s| { s.caret = true; s.compose(result, unfinished, caret) }) {
         text_changed(h);

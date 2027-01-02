@@ -23,7 +23,7 @@ pub(crate) fn row_at(y: i32) -> Option<usize> {
     st(|s| {
         let rel = y as f32 - (history_h(s)+INPUT_H + PAD) as f32 * s.scale;
         let row = (rel / (ROW_H as f32 * s.scale)).floor();
-        (s.purge.is_none() && rel >= 0.0 && (row as usize) < drives::rows(s) && s.top + (row as usize) < s.results.len()).then(|| s.top + row as usize)
+        (rel >= 0.0 && (row as usize) < drives::rows(s) && s.top + (row as usize) < s.results.len()).then(|| s.top + row as usize)
     })
 }
 
@@ -54,7 +54,7 @@ pub(crate) fn append_input(s: &mut St, c: u16) -> bool {
 }
 
 pub(crate) unsafe fn on_char(h: HWND, c: u16) {
-    if c >= 0x20 && c != 0x7f && st(|s| s.menu.is_none() && s.purge.is_none() && append_input(s, c)) {
+    if c >= 0x20 && c != 0x7f && st(|s| s.menu.is_none() && append_input(s, c)) {
         text_changed(h);
     }
 }
@@ -81,14 +81,18 @@ pub(crate) unsafe fn text_changed(h: HWND) {
     InvalidateRect(h, null(), 0);
 }
 
-/// Fonts and frame of the current MoonShell style: at start, and again when the topbar broadcasts a style change.
-pub(crate) unsafe fn apply_style(main: HWND) {
-    let scale = st(|s| s.scale);
+/// The five fonts (`F_INPUT`..) of the current MoonShell style, for the card and the window of "Delete forever".
+pub(crate) unsafe fn card_fonts(scale: f32) -> [isize; 5] {
     let font = |px: i32, weight: i32, face: &str| {
         CreateFontW(-((px as f32 * scale).round() as i32), 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET as _, 0, 0, CLEARTYPE_QUALITY as _, 0, wide(face).as_ptr()) as isize
     };
     let face = ui_face();
-    let fonts = [font(22, 400, face), font(16, 600, face), font(13, 400, face), font(20, 400, winrust_common::style::icon_face()), font(12, 400, face)];
+    [font(22, 400, face), font(16, 600, face), font(13, 400, face), font(20, 400, winrust_common::style::icon_face()), font(12, 400, face)]
+}
+
+/// Fonts and frame of the current MoonShell style: at start, and again when the topbar broadcasts a style change.
+pub(crate) unsafe fn apply_style(main: HWND) {
+    let fonts = card_fonts(st(|s| s.scale));
     for f in st(|s| std::mem::replace(&mut s.fonts, fonts)) {
         if f != 0 {
             DeleteObject(f as _);
@@ -124,18 +128,6 @@ pub(crate) unsafe fn handle_pointer(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> 
             // selection away from the keyboard.
             let pos = ((lp & 0xffff) as i16 as i32, ((lp >> 16) & 0xffff) as i16 as i32);
             if st(|s| s.edit.drag) { editor::press(h, pos.0, pos.1, true); return Some(0); }
-            if st(|s| s.purge.is_some()) {
-                if let Some(i) = purge_hit(pos.0, pos.1) {
-                    let changed = st(|s| match s.purge.as_mut() {
-                        Some(Purge::Confirm { hot, .. } | Purge::Done { hot, .. }) => std::mem::replace(hot, i) != i,
-                        _ => false,
-                    });
-                    if changed {
-                        InvalidateRect(h, null(), 0);
-                    }
-                }
-                return Some(0);
-            }
             if let Some(hit) = menu_hit(pos.0, pos.1) {
                 if let Some(i) = hit {
                     if st(|s| s.menu.as_mut().is_some_and(|m| std::mem::replace(&mut m.hot, i) != i)) {
@@ -159,7 +151,7 @@ pub(crate) unsafe fn handle_pointer(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> 
             0
         }
         WM_MOUSEWHEEL => {
-            if st(|s| s.menu.is_some() || s.purge.is_some()) {
+            if st(|s| s.menu.is_some()) {
                 return Some(0);
             }
             thread_local!(static WHEEL: std::cell::Cell<i32> = const { std::cell::Cell::new(0) }); // a touchpad sends parts of a notch
@@ -178,7 +170,7 @@ pub(crate) unsafe fn handle_pointer(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> 
         }
         winrust_common::touch::WM_GESTURE => {
             if let Some(steps) = winrust_common::touch::vertical_pan_steps(h, lp, 28) {
-                if steps != 0 && !st(|s| s.menu.is_some() || s.purge.is_some()) {
+                if steps != 0 && !st(|s| s.menu.is_some()) {
                     move_sel(steps as isize);
                     start_anim(h);
                 }
@@ -189,12 +181,6 @@ pub(crate) unsafe fn handle_pointer(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> 
         }
         WM_LBUTTONUP => {
             if st(|s| std::mem::take(&mut s.edit.drag)) { ReleaseCapture(); return Some(0); }
-            if st(|s| s.purge.is_some()) {
-                if let Some(i) = purge_hit((lp & 0xffff) as i16 as i32, ((lp >> 16) & 0xffff) as i16 as i32) {
-                    purge_press(h, i);
-                }
-                return Some(0);
-            }
             match menu_hit((lp & 0xffff) as i16 as i32, ((lp >> 16) & 0xffff) as i16 as i32) {
                 Some(Some(i)) => { run_menu(h, i); return Some(0); }
                 Some(None) => { close_menu(h); return Some(0); }
@@ -212,7 +198,7 @@ pub(crate) unsafe fn handle_pointer(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> 
             finish_ime(h);
             let (x, y) = ((lp & 0xffff) as i16 as i32, ((lp >> 16) & 0xffff) as i16 as i32);
             match row_at(y) {
-                Some(i) if st(|s| s.rename.is_none() && s.purge.is_none() && s.results.get(i).is_some_and(|r| s.run || quick::split(r).is_none())) => open_menu(h, i, x, y),
+                Some(i) if st(|s| s.rename.is_none() && s.results.get(i).is_some_and(|r| s.run || quick::split(r).is_none())) => open_menu(h, i, x, y),
                 _ => close_menu(h),
             }
             0

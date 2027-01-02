@@ -3,8 +3,8 @@ use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
 // ---------------------------------------------------------------- delete forever
 //
-// Drawn inside the card, in three stages, never touching anything before the user has seen the list:
-//   Scanning  count the files, find the registry entries (read-only, on a thread); closing the card or Cancel calls it off
+// Shown in its own window (purge_win.rs), in stages, never touching anything before the user has seen the list:
+//   Scanning  count the files, find the registry entries (read-only, on a thread); closing the window or Cancel calls it off
 //   Confirm   show all of it; Cancel is the default button
 //   Working   delete the files; only if every one is gone: back up the registry entries to a .reg, then remove them
 //   Done      what happened, with the backup file one click away
@@ -117,26 +117,10 @@ pub(crate) fn backup_path(p: &str) -> std::path::PathBuf {
         .join(format!("{:04}-{:02}-{:02} {:02}-{:02}-{:02}  {name}.reg", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond))
 }
 
-pub(crate) unsafe fn set_purge(h: HWND, p: Option<Purge>) {
-    st(|s| {
-        s.menu = None;
-        s.purge = p;
-        s.th = target_height(s);
-    });
-    if st(|s| matches!(s.purge, Some(Purge::Scanning(_) | Purge::Working(_)))) {
-        SetTimer(h, T_MOON, 40, None);
-    } else {
-        KillTimer(h, T_MOON);
-    }
-    start_anim(h);
-    InvalidateRect(h, null(), 0);
-}
-
-pub(crate) unsafe fn begin_purge(h: HWND, p: &str) {
+/// Looks for what would go, on a thread; the answer goes to window `hw`.
+pub(crate) fn scan(hw: isize, path: String) {
     let seq = next_purge_seq();
     tell(seq, 0.0);
-    set_purge(h, Some(Purge::Scanning(p.into())));
-    let (hw, path) = (h as isize, p.to_string());
     std::thread::spawn(move || {
         let (files, bytes) = measure(std::path::Path::new(&path), &|| is_current_purge_seq(seq));
         let Some(hits) = regsweep::scan(&path, &mut |done| tell(seq, done)) else { return };
@@ -144,20 +128,10 @@ pub(crate) unsafe fn begin_purge(h: HWND, p: &str) {
     });
 }
 
-pub(crate) unsafe fn run_purge(h: HWND) {
-    let Some((path, hits)) = st(|s| match s.purge.take() {
-        Some(Purge::Confirm { path, hits, .. }) => Some((path, hits)),
-        other => {
-            s.purge = other;
-            None
-        }
-    }) else {
-        return;
-    };
+/// Deletes `path` and then the registry entries `hits`, on a thread; the result goes to window `hw`.
+pub(crate) fn delete(hw: isize, path: String, hits: Vec<regsweep::Hit>) {
     let seq = next_purge_seq();
     tell(seq, 0.0);
-    set_purge(h, Some(Purge::Working(path.clone())));
-    let hw = h as isize;
     std::thread::spawn(move || {
         let (files, bytes) = measure(std::path::Path::new(&path), &|| true);
         let (mut failed, mut seen) = (Vec::new(), 0u64);
@@ -194,65 +168,19 @@ pub(crate) unsafe fn run_purge(h: HWND) {
     });
 }
 
-/// Enter / click on the panel's button `i`.
-pub(crate) unsafe fn purge_press(h: HWND, i: usize) {
-    let action = st(|s| match &s.purge {
-        Some(Purge::Scanning(_)) => Some(0),
-        Some(Purge::Confirm { .. }) => Some(if i == 1 { 1 } else { 0 }),
-        Some(Purge::Done { backup, .. }) => Some(if i == 1 && backup.is_some() { 2 } else { 3 }),
-        _ => None,
-    });
-    match action {
-        Some(1) => run_purge(h),
-        Some(2) => {
-            let b = st(|s| match &s.purge {
-                Some(Purge::Done { backup, .. }) => backup.clone(),
-                _ => None,
-            });
-            if let Some(b) = b {
-                hide(h);
-                winrust_common::reveal(&b);
-            }
-        }
-        Some(_) => close_purge(h),
-        None => {}
-    }
-}
-
-/// Closes the panel; a path that is gone also leaves the result list.
-pub(crate) unsafe fn close_purge(h: HWND) {
-    next_purge_seq();
-    st(|s| {
-        if let Some(Purge::Done { path, .. }) = &s.purge {
-            if fs::symlink_metadata(path).is_err() {
-                let p = path.clone();
-                s.results.retain(|r| *r != p);
-                s.sel = s.sel.min(s.results.len().saturating_sub(1));
-                s.top = s.top.min(s.sel);
-            }
-        }
-    });
-    set_purge(h, None);
-}
-
 /// Button rectangles of the panel (client px): [left one, right one]; the right one may be absent.
-pub(crate) fn purge_buttons(s: &St) -> Vec<(i32, i32, i32, i32)> {
-    let p = |v: i32| (v as f32 * s.scale).round() as i32;
-    let (w, bottom) = (p(W), p(history_h(s)+INPUT_H + PAD + PANEL_H));
+pub(crate) fn purge_buttons(purge: &Purge, scale: f32) -> Vec<(i32, i32, i32, i32)> {
+    let p = |v: i32| (v as f32 * scale).round() as i32;
+    let (w, bottom) = (p(W), p(PANEL_H));
     let (bw, bh) = (p(150), p(36));
     let (t, b) = (bottom - p(20) - bh, bottom - p(20));
     let right = (w - p(22) - bw, t, w - p(22), b);
     let left = (right.0 - p(10) - p(110), t, right.0 - p(10), b);
-    match &s.purge {
-        Some(Purge::Confirm { .. }) => vec![left, right],
-        Some(Purge::Done { backup: Some(_), .. }) => vec![left, right],
-        Some(Purge::Scanning(_) | Purge::Done { .. }) => vec![(w - p(22) - p(110), t, w - p(22), b)],
-        _ => vec![],
+    match purge {
+        Purge::Confirm { .. } | Purge::Done { backup: Some(_), .. } => vec![left, right],
+        Purge::Scanning(_) | Purge::Done { .. } => vec![(w - p(22) - p(110), t, w - p(22), b)],
+        Purge::Working(_) => vec![],
     }
-}
-
-pub(crate) fn purge_hit(x: i32, y: i32) -> Option<usize> {
-    st(|s| purge_buttons(s).iter().position(|&(l, t, r, b)| x >= l && x < r && y >= t && y < b))
 }
 
 #[cfg(test)]
