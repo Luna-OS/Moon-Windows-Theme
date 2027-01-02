@@ -29,7 +29,24 @@ fn should_attach(me: u32, ft: u32, fg_hung: bool) -> bool {
     ft != 0 && ft != me && !fg_hung
 }
 
+/// Whether the thread of `w` takes messages right now. `IsHungAppWindow` only says so after five seconds.
+fn answers(w: HWND, ms: u32) -> bool {
+    const WM_NULL: u32 = 0;
+    let mut r: usize = 0;
+    unsafe { SendMessageTimeoutW(w, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, ms, &mut r) != 0 }
+}
+
 pub fn force(h: HWND) {
+    force_when(h, |_| true);
+}
+
+/// `force` for a popup that also works without the keyboard focus (Alt+Tab): while two threads share an input queue, each
+/// waits for the other, so a busy game in front held the grid until it was done. Such a window is not attached to.
+pub fn force_if_ready(h: HWND) {
+    force_when(h, |fg| answers(fg, 50));
+}
+
+fn force_when(h: HWND, ready: impl Fn(HWND) -> bool) {
     if h.is_null() {
         return;
     }
@@ -44,7 +61,7 @@ pub fn force(h: HWND) {
         let fg = GetForegroundWindow();
         let ft = if fg.is_null() { 0 } else { GetWindowThreadProcessId(fg, std::ptr::null_mut()) };
         let fg_hung = !fg.is_null() && IsHungAppWindow(fg) != 0;
-        let attach = should_attach(me, ft, fg_hung) && AttachThreadInput(me, ft, 1) != 0;
+        let attach = should_attach(me, ft, fg_hung) && ready(fg) && AttachThreadInput(me, ft, 1) != 0;
         BringWindowToTop(h);
         SetForegroundWindow(h);
         if attach {
@@ -151,6 +168,28 @@ mod tests {
     #[test]
     fn wm_force_is_a_private_message() {
         assert_eq!(super::WM_FORCE, 0x0451);
+    }
+
+    #[test]
+    fn a_window_whose_thread_is_busy_does_not_answer() {
+        use std::{sync::mpsc, time::{Duration, Instant}};
+        use windows_sys::Win32::UI::WindowsAndMessaging::{CreateWindowExA, DestroyWindow, WS_POPUP};
+        let (tx, rx) = mpsc::channel();
+        let (done, wait) = mpsc::channel::<()>();
+        let busy = std::thread::spawn(move || unsafe {
+            let null = std::ptr::null_mut();
+            let w = CreateWindowExA(0, c"STATIC".as_ptr().cast(), std::ptr::null(), WS_POPUP, 0, 0, 10, 10, null, null, null, std::ptr::null());
+            tx.send(w as usize).unwrap();
+            let _ = wait.recv_timeout(Duration::from_secs(5)); // takes no messages, as a game that loads
+            DestroyWindow(w);
+        });
+        let w = rx.recv().unwrap();
+        assert_ne!(w, 0);
+        let start = Instant::now();
+        assert!(!super::answers(w as _, 50));
+        assert!(start.elapsed() < Duration::from_secs(2), "waited for the busy window");
+        done.send(()).unwrap();
+        busy.join().unwrap();
     }
 
     #[test]

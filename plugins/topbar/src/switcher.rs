@@ -20,6 +20,8 @@ thread_local! {
     pub(super) static SW_PT: Cell<Option<(i32, i32)>> = const { Cell::new(None) };
     // a game's cursor clip when the switcher opened, and its window: put back on close when we return to it
     pub(super) static SW_CLIP: Cell<Option<(RECT, HWND)>> = const { Cell::new(None) };
+    // taking the foreground can deactivate the grid for a moment: that must not close what was just shown (WinRust #4801)
+    static SW_ACTIVATING: Cell<bool> = const { Cell::new(false) };
 }
 
 /// Keep windows on the listed foreground window's monitor, falling back to the pointer
@@ -97,8 +99,13 @@ pub(super) unsafe fn alt_tab(back: bool, by_row: bool) {
         sw_layout(sw);
         outside_click::watch();
         // Own the foreground until the handoff, even when the cursor was not clipped.
-        force_fg(sw);
+        // The grid is painted before that, and a game too busy to answer is not waited for: the keys reach the grid through
+        // the hook anyway, and the switch itself asks again on a thread of its own.
         InvalidateRect(sw, null(), 0);
+        UpdateWindow(sw);
+        SW_ACTIVATING.set(true);
+        winrust_common::fg::force_if_ready(sw);
+        SW_ACTIVATING.set(false);
     } else {
         navigation::step(sw, back, by_row);
     }
@@ -181,6 +188,9 @@ unsafe fn switch_to_card(w: HWND) {
     }
 }
 
+/// A deactivation closes the grid only once it is open and has taken the foreground.
+fn cancel_on_deactivate(switching: bool, activating: bool, visible: bool) -> bool { switching && !activating && visible }
+
 fn handoff<T>(target: Option<T>, activate: impl FnOnce(T), hide: impl FnOnce()) {
     if let Some(w) = target { activate(w); }
     hide();
@@ -243,7 +253,14 @@ pub(super) unsafe extern "system" fn sw_proc(hwnd: HWND, msg: u32, wp: WPARAM, l
         thumbs::CARD_ICON_READY => thumbs::take_exe_icons(),
         load::SW_LOAD => load::card(hwnd, wp, lp),
         WM_MOUSEACTIVATE => return MA_NOACTIVATE as isize,
-        WM_ACTIVATE if (wp & 0xffff) == WA_INACTIVE as usize => if SWITCHING.swap(false, Relaxed) && IsWindowVisible(hwnd) != 0 { alt_done(true); },
+        // the fallback of fg::force when Windows refused the foreground, as the bar and the flyouts answer it
+        msg if msg == winrust_common::fg::WM_FORCE => winrust_common::fg::take_foreground(hwnd),
+        WM_ACTIVATE if (wp & 0xffff) == WA_INACTIVE as usize => {
+            if cancel_on_deactivate(SWITCHING.load(Relaxed), SW_ACTIVATING.get(), IsWindowVisible(hwnd) != 0) {
+                SWITCHING.store(false, Relaxed);
+                alt_done(true);
+            }
+        }
         WM_MOUSEMOVE => {
             if SW_PT.get().is_some_and(|p| nudged(p, cursor(), sc(10))) {
                 return 0;
@@ -301,6 +318,14 @@ pub(super) unsafe extern "system" fn sw_proc(hwnd: HWND, msg: u32, wp: WPARAM, l
 #[cfg(test)]
 mod tests {
     use std::cell::{Cell, RefCell};
+
+    #[test]
+    fn taking_the_foreground_does_not_close_the_grid() {
+        assert!(super::cancel_on_deactivate(true, false, true));
+        assert!(!super::cancel_on_deactivate(true, true, true));
+        assert!(!super::cancel_on_deactivate(false, false, true));
+        assert!(!super::cancel_on_deactivate(true, false, false));
+    }
 
     #[test]
     fn switcher_hands_off_before_hiding() {
