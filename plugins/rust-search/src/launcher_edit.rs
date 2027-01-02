@@ -207,7 +207,7 @@ pub(super) fn scroll(offset: i32, caret: i32, total: i32, width: i32) -> i32 {
     offset.min(caret).max(caret - width).min((total - width).max(0))
 }
 pub(super) unsafe fn press(h: HWND, x: i32, y: i32, drag: bool) -> bool {
-    if st(|s| s.menu.is_some() || s.purge.is_some()) {
+    if st(|s| s.menu.is_some()) {
         return false;
     }
     if !drag {
