@@ -85,6 +85,13 @@ pub(super) unsafe fn shared_card_icon(key: ExeIcon, load: impl FnOnce() -> HICON
     Some(CardIcon { exe, own })
 }
 
+/// The icon the bar shows for `w`, null if it has none. Not the caller's to destroy.
+unsafe fn bar_icon(w: HWND) -> HICON {
+    let mut pid = 0u32;
+    GetWindowThreadProcessId(w, &mut pid);
+    META.with_borrow(|m| m.get(&(w as usize)).filter(|e| e.0 == pid).map_or(null_mut(), |e| e.3))
+}
+
 pub(super) unsafe fn load_card_icon(host: HWND, w: HWND) -> CardIcon {
     // A window that names its own icon (the tools of wintools share one exe) keeps it, as the bar button does.
     // The key is no file path, so the icon worker is never asked for it.
@@ -109,9 +116,7 @@ pub(super) unsafe fn load_card_icon(host: HWND, w: HWND) -> CardIcon {
         ask_exe_icon(host, key);
     }
     // the bar's icon of this window is at hand; asking the window itself can wait 40 ms twice for a busy one
-    let mut pid = 0u32;
-    GetWindowThreadProcessId(w, &mut pid);
-    let bar = META.with_borrow(|m| m.get(&(w as usize)).filter(|e| e.0 == pid).map_or(null_mut(), |e| e.3));
+    let bar = bar_icon(w);
     let icon = if bar.is_null() { icon_of(w) } else { bar };
     CardIcon { exe, own: if icon.is_null() { null_mut() } else { CopyIcon(icon) } }
 }
@@ -169,16 +174,27 @@ unsafe fn register_card(host: HWND, w: HWND, r: &RECT) -> Option<Thumbnail> {
     Some(Thumbnail { id, destination })
 }
 
-/// The next card of `host`: its icon and preview, for a popup that fills one card at a time. None when the popup is no
-/// longer `current` once the icon is there: asking a window for it lets other messages in.
-pub(crate) unsafe fn next_card(host: HWND, w: HWND, r: &RECT, current: impl Fn() -> bool) -> Option<Option<Thumbnail>> {
-    let icon = load_card_icon(host, w);
-    if !current() {
-        if !icon.own.is_null() { DestroyIcon(icon.own); }
-        return None;
-    }
-    CARD_ICONS.with_borrow_mut(|all| all.entry(host as usize).or_default().push(icon));
-    Some(register_card(host, w, r))
+/// Fills all cards of `host` without asking any window or the shell: the previews, and the icons the bar already has.
+pub(crate) unsafe fn first_cards(host: HWND, wins: &[HWND], rects: &[RECT]) -> Vec<Option<Thumbnail>> {
+    let icons = wins.iter().map(|&w| {
+        let bar = bar_icon(w);
+        CardIcon { exe: String::new(), own: if bar.is_null() { null_mut() } else { CopyIcon(bar) } }
+    }).collect();
+    CARD_ICONS.with_borrow_mut(|all| all.insert(host as usize, icons));
+    wins.iter().zip(rects).map(|(&w, r)| register_card(host, w, r)).collect()
+}
+
+/// Gives card `k` of `host` its card-size icon. False when the popup is no longer `current` once the icon is there: asking
+/// a window for it lets other messages in.
+pub(crate) unsafe fn card_size_icon(host: HWND, k: usize, w: HWND, current: impl Fn() -> bool) -> bool {
+    let mut icon = load_card_icon(host, w);
+    let kept = current() && CARD_ICONS.with_borrow_mut(|all| {
+        let Some(card) = all.get_mut(&(host as usize)).and_then(|icons| icons.get_mut(k)) else { return false };
+        std::mem::swap(card, &mut icon);
+        true
+    });
+    if !icon.own.is_null() { DestroyIcon(icon.own); } // the one it replaced, or the one that came too late
+    kept
 }
 
 pub(crate) unsafe fn unregister(host: HWND, ids: &mut Vec<Option<Thumbnail>>) {
